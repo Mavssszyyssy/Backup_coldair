@@ -21,8 +21,6 @@ import {
 import {
   validateConfirmPassword,
   validateAccountPassword,
-  validatePasswordStrength,
-  getWeakPasswordAdvice,
 } from "../../../../utils/authValidation";
 
 const SHARED_DEMO_EMAIL = "lanlords2025@gmail.com";
@@ -81,12 +79,9 @@ export default function RecoverPasswordScreen() {
     if (!verificationCode.trim() || !/^\d{6}$/.test(verificationCode.trim())) {
       nextErrors.verificationCode = "Enter the 6-digit reset code sent to your email.";
     }
-    const passwordError = validateAccountPassword(newPassword);
+    const passwordError = validateAccountPassword(newPassword, [identifier, accountLoginId]);
     if (passwordError) {
       nextErrors.newPassword = passwordError;
-    } else if ((validatePasswordStrength(newPassword).score ?? 0) < 65) {
-      nextErrors.newPassword =
-        getWeakPasswordAdvice(newPassword);
     }
     const confirmErr = validateConfirmPassword(newPassword, confirmPassword);
     if (confirmErr) nextErrors.confirmPassword = confirmErr;
@@ -213,7 +208,9 @@ export default function RecoverPasswordScreen() {
               <PasswordField
                 label={t("New Password")}
                 value={newPassword}
-                maxLength={25}
+                passwordIdentity={[identifier, accountLoginId]}
+                translate={t}
+                showRequirements
                 onChangeText={(v) => {
                   setNewPassword(v);
                   setErrors((prev) => ({ ...prev, newPassword: "" }));
@@ -223,7 +220,6 @@ export default function RecoverPasswordScreen() {
               <PasswordField
                 label={t("Confirm New Password")}
                 value={confirmPassword}
-                maxLength={25}
                 onChangeText={(v) => {
                   setConfirmPassword(v);
                   setErrors((prev) => ({ ...prev, confirmPassword: "" }));

@@ -17,6 +17,7 @@ import { getDisplayName } from "../../services/profileService";
 import { confirmAction } from "../../utils/confirmAction";
 import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, sanitizeLocalPhMobileInput, validateAccountPassword, validatePhone } from "../../utils/authValidation";
 import PasswordField from "../../components/ui/PasswordField";
+import { getPasswordIdentity } from "../../utils/passwordStrength";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
 import { translateText } from "../../services/interfaceI18n";
 
@@ -220,7 +221,7 @@ export default function TechProfile() {
 
   const handlePasswordSave = async () => {
     if (saveInFlight.current) return;
-    const error = validateAccountPassword(password);
+    const error = validateAccountPassword(password, getPasswordIdentity(current));
     if (!currentPassword || error || password !== confirmPassword) {
       Alert.alert(t("Check your password"), t(!currentPassword ? "Enter your current password." : error || "New passwords do not match."));
       return;
@@ -296,7 +297,7 @@ export default function TechProfile() {
       {isChangingPassword ? <Card>
         <ProfileSectionHeader title={t("Reset Password")} description={t("Verify your current password and choose a new one.")} />
         <PasswordField label={t("Current Password")} value={currentPassword} onChangeText={setCurrentPassword} editable={!saving} />
-        <PasswordField label={t("New Password")} value={password} onChangeText={setPassword} showRequirements editable={!saving} />
+        <PasswordField label={t("New Password")} value={password} onChangeText={setPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements editable={!saving} />
         <PasswordField label={t("Confirm New Password")} value={confirmPassword} onChangeText={setConfirmPassword} editable={!saving} />
       </Card> : !isEditing ? (
         <>

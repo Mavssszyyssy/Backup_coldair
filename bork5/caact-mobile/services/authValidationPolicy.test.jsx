@@ -1,9 +1,8 @@
 import {
   EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE,
-  passwordStrengthLabel,
   validateEmail,
-  validatePasswordStrength,
 } from '../utils/authValidation';
+import { assessPassword } from '../utils/passwordStrength';
 
 test('mobile registration uses active email domains case-insensitively', () => {
   expect(validateEmail('Person@GMAIL.COM', ['gmail.com'])).toBe('');
@@ -11,8 +10,9 @@ test('mobile registration uses active email domains case-insensitively', () => {
   expect(validateEmail('a..b@gmail.com', ['gmail.com'])).toBe('Enter a valid email address.');
 });
 
-test('mobile password score and label are capped at excellent 100', () => {
-  expect(validatePasswordStrength('CorrectHorseBatteryStaple!29').score).toBe(100);
-  expect(validatePasswordStrength('A-very-long-unpredictable-password!2026').score).toBeLessThanOrEqual(100);
-  expect(passwordStrengthLabel(100)).toBe('Excellent');
+test('mobile password assessment rejects account identity and accepts a passphrase', () => {
+  expect(assessPassword('River.Customer2026!', ['river.customer'])).toMatchObject({
+    score: 0, label: 'Weak', error: expect.stringMatching(/username/i),
+  });
+  expect(assessPassword('Planet velvet 7 drift copper#').error).toBe('');
 });

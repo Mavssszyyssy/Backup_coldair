@@ -45,22 +45,22 @@ test('technician verifies sign-in by email, replaces the initial password, and r
   await fireEvent.press(screen.getByText('Save and Continue'));
   expect(alert).toHaveBeenCalledWith('Check your details', expect.stringContaining('uppercase'));
   expect(api.completeTechnicianOnboarding).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByLabelText('New Password'), 'A'.repeat(22) + 'a1._');
+  await fireEvent.changeText(screen.getByLabelText('New Password'), 'é'.repeat(37));
   await fireEvent.press(screen.getByText('Save and Continue'));
-  expect(alert).toHaveBeenCalledWith('Check your details', expect.stringContaining('25'));
+  expect(alert).toHaveBeenCalledWith('Check your details', expect.stringContaining('72 bytes'));
   expect(api.completeTechnicianOnboarding).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByLabelText('New Password'), 'Abcdef1#');
+  await fireEvent.changeText(screen.getByLabelText('New Password'), 'Planet velvet 7 drift copper#');
   await fireEvent.press(screen.getByText('Save and Continue'));
   expect(alert).toHaveBeenCalledWith('Password mismatch', expect.any(String));
   expect(api.completeTechnicianOnboarding).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'Abcdef1#');
+  await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'Planet velvet 7 drift copper#');
   api.completeTechnicianOnboarding.mockRejectedValueOnce(new Error('Connection interrupted'));
   await fireEvent.press(screen.getByText('Save and Continue'));
   expect(alert).toHaveBeenCalledWith('Setup not completed', 'Connection interrupted');
-  expect(screen.getByLabelText('New Password').props.value).toBe('Abcdef1#');
+  expect(screen.getByLabelText('New Password').props.value).toBe('Planet velvet 7 drift copper#');
   expect(screen.queryByText('Technician home fixture')).toBeNull();
   await fireEvent.press(screen.getByText('Save and Continue'));
   await screen.findByText('Technician home fixture');
-  expect(api.completeTechnicianOnboarding).toHaveBeenCalledWith('fixture-token', { phone: '09123456789', newPassword: 'Abcdef1#' });
+  expect(api.completeTechnicianOnboarding).toHaveBeenCalledWith('fixture-token', { phone: '09123456789', newPassword: 'Planet velvet 7 drift copper#' });
   alert.mockRestore();
 }, 15000); // Multiple navigation and failed-save steps need more than the unit-test default.

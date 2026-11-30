@@ -8,6 +8,7 @@ import PageHeader from "../../../components/ui/PageHeader";
 import KeyboardAwareScrollView from "../../../components/ui/KeyboardAwareScrollView";
 import TextField from "../../../components/ui/TextField";
 import PasswordField from "../../../components/ui/PasswordField";
+import { getPasswordIdentity } from "../../../utils/passwordStrength";
 import { COLORS, SPACING } from "../../../constants/theme";
 import { useUserContext } from "../../../context/UserContext";
 import { requiredSetupRoute } from "../../../services/accountSetupRoute";
@@ -46,7 +47,7 @@ export default function TechnicianOobe() {
   const handleSubmit = async () => {
     if (saving) return;
     setSubmitted(true);
-    const error = validatePhone(phone) || validateAccountPassword(password);
+    const error = validatePhone(phone) || validateAccountPassword(password, getPasswordIdentity(current));
     if (error) { Alert.alert(t("Check your details"), t(error)); return; }
     if (password !== confirmPassword) { Alert.alert(t("Password mismatch"), t("Please confirm the same password.")); return; }
     setSaving(true);
@@ -69,8 +70,8 @@ export default function TechnicianOobe() {
         <TextField maxLength={30} translate={t} label={t("Username")} value={current?.username || current?.alias || ""} editable={false} />
         <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Contact Number")} value={phone} onChangeText={(value) => setPhone((previous) => sanitizeLocalPhMobileInput(value, previous))} keyboardType="phone-pad" editable={!saving} showKeyboardDone
           error={submitted ? t(validatePhone(phone)) : ""} />
-        <PasswordField label={t("New Password")} value={password} onChangeText={setPassword} showRequirements editable={!saving}
-          error={submitted ? t(validateAccountPassword(password)) : ""} />
+        <PasswordField label={t("New Password")} value={password} onChangeText={setPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements editable={!saving}
+          error={submitted ? t(validateAccountPassword(password, getPasswordIdentity(current))) : ""} />
         <PasswordField label={t("Confirm Password")} value={confirmPassword} onChangeText={setConfirmPassword} editable={!saving}
           error={submitted && password !== confirmPassword ? t("Passwords do not match.") : ""} />
         <TechButton title={t("Save and Continue")} onPress={handleSubmit} loading={saving} disabled={saving} />

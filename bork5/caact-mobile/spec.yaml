@@ -46,7 +46,7 @@ navigation:
                     details:
                       - Sign-in Alias
                       - Email
-                      - Password (+ confirm): must have a minimum zxcvbn score of 65 (weak)
+                      - Password (+ confirm): at least 8 characters and at most 72 UTF-8 bytes. Use an uppercase letter, a lowercase letter, a number, and a symbol. Common patterns and personal details are rejected.
                         estimated strength:
                           - Score ≤ 0: Bad
                           - Score < 40: Poor

@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import { useUser } from '../../../context/UserContext';
 import useAutoDismissMessage from '../../../hooks/useAutoDismissMessage';
-import { validateAccountPassword } from '../../../domain/passwordRules';
+import { getPasswordIdentity, PASSWORD_HINT, PASSWORD_INPUT_MAX_LENGTH, validateAccountPassword } from '../../../domain/passwordStrength';
 import './styles.css';
 
 const ChangePassword = () => {
-  const { changePassword } = useUser();
+  const { changePassword, user } = useUser();
   const [form, setForm] = useState({ current: '', next: '', confirm: '' });
   const [message, setMessage] = useState('');
   useAutoDismissMessage(message === 'Password updated successfully.' ? message : '', setMessage);
   const [loading, setLoading] = useState(false);
+  const passwordError = form.next ? validateAccountPassword(form.next, getPasswordIdentity(user)) : '';
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -27,7 +28,6 @@ const ChangePassword = () => {
       setMessage('New password and confirmation do not match.');
       return;
     }
-    const passwordError = validateAccountPassword(form.next);
     if (passwordError) {
       setMessage(passwordError);
       return;
@@ -48,8 +48,9 @@ const ChangePassword = () => {
     <form className="admin-profile-form" onSubmit={submit}>
       <h3>Change Password</h3>
       <input maxLength={128} name="current" type="password" value={form.current} onChange={updateField} placeholder="Current password" />
-      <input name="next" type="password" maxLength={25} value={form.next} onChange={updateField} placeholder="New password" />
-      <input name="confirm" type="password" maxLength={25} value={form.confirm} onChange={updateField} placeholder="Confirm password" />
+      <input name="next" type="password" maxLength={PASSWORD_INPUT_MAX_LENGTH} autoComplete="new-password" value={form.next} onChange={updateField} placeholder="New password" aria-describedby="admin-password-guidance" />
+      <p id="admin-password-guidance">{passwordError || PASSWORD_HINT}</p>
+      <input name="confirm" type="password" maxLength={PASSWORD_INPUT_MAX_LENGTH} autoComplete="new-password" value={form.confirm} onChange={updateField} placeholder="Confirm password" />
       <button type="submit" disabled={loading}>{loading ? 'Updating...' : 'Update Password'}</button>
       {message && <p>{message}</p>}
     </form>

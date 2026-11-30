@@ -15,8 +15,10 @@ import useActiveBranches from "../../domain/branches/useActiveBranches";
 import { PERSON_NAME_MAX_LENGTH } from "../../domain/personNameValidation";
 import { validateProfileAndSecurityStep } from "../../domain/register/validateRegistrationProfile";
 import {
-  calculatePasswordStrength,
-  passwordStrengthLabel,
+  assessPassword,
+  getPasswordIdentity,
+  PASSWORD_HINT,
+  PASSWORD_INPUT_MAX_LENGTH,
 } from "../../domain/passwordStrength";
 import BoutiqueBox from "../common/boutique/BoutiqueBox";
 import BoutiqueButton from "../common/boutique/BoutiqueButton";
@@ -108,20 +110,15 @@ export default function RegisterProfilePasswordStep({
     }
   };
 
-  const passwordStrength = useMemo(() => {
-    if (!formData.password)
-      return { score: 0, label: "Empty", color: "#94a3b8" };
-    const score = calculatePasswordStrength(formData.password);
-    const label = passwordStrengthLabel(score);
-    const color = score < 40
-      ? "#ef4444"
-      : score < 65
-        ? "#eab308"
-        : score < 100
-          ? "#22c55e"
-          : "#10b981";
-    return { score, label, color };
-  }, [formData.password]);
+  const { password, alias, email, firstName, lastName } = formData;
+  const passwordStrength = useMemo(
+    () => assessPassword(password, getPasswordIdentity({ alias, email, firstName, lastName })),
+    [password, alias, email, firstName, lastName],
+  );
+  const passwordError = password ? passwordStrength.error || externalErrors?.password : errors.password;
+  const strengthColor = passwordStrength.error
+    ? passwordStrength.score === 2 ? "#a16207" : BQ_COLORS.danger
+    : "#047857";
 
   const passwordsMatch = useMemo(() => {
     if (!formData.confirmPassword) return null;
@@ -286,16 +283,11 @@ export default function RegisterProfilePasswordStep({
                   return n;
                 });
             }}
-            status={
-              errors.password
-                ? "error"
-                : passwordStrength.score >= 65
-                  ? "success"
-                  : null
-            }
-            errorMessage={t(errors.password)}
-            style={{ fontFamily: "monospace" }}
-            maxLength={25}
+            status={passwordError ? "error" : password && !passwordStrength.error ? "success" : null}
+            errorMessage={t(passwordError)}
+            hint={t(PASSWORD_HINT)}
+            autoComplete="new-password"
+            maxLength={PASSWORD_INPUT_MAX_LENGTH}
             required
           />
         </BoutiqueBox>
@@ -319,57 +311,34 @@ export default function RegisterProfilePasswordStep({
             status={
               errors.confirmPassword
                 ? "error"
-                : passwordsMatch === true
+                : passwordsMatch === true && !passwordStrength.error
                   ? "success"
                   : null
             }
             errorMessage={t(errors.confirmPassword)}
             style={{ fontFamily: "monospace" }}
-            maxLength={25}
+            maxLength={PASSWORD_INPUT_MAX_LENGTH}
+            autoComplete="new-password"
             required
           >
-            {/* Password Strength Meter */}
-            <BoutiqueStack
-              gap={8}
-              margin="12px 0 0"
-              className="bq-password-strength"
-            >
-              <BoutiqueBox
-                direction="row"
-                justify="space-between"
-                align="center"
-              >
+            {password ? (
+              <BoutiqueStack gap={8} margin="12px 0 0" className="bq-password-strength">
                 <BoutiqueText variant="label" color="#64748b">
-                  {t("Strength:")}{" "}
-                  <strong style={{ color: passwordStrength.color }}>
-                    {t(passwordStrength.label)}
-                  </strong>
+                  {t("Strength:")} <strong style={{ color: strengthColor }}>{t(passwordStrength.label)}</strong>
                 </BoutiqueText>
-                <BoutiqueText size="12px" weight={700} color="#94a3b8">
-                  {passwordStrength.score} / 100
-                </BoutiqueText>
-              </BoutiqueBox>
-              <BoutiqueBox
-                height={6}
-                background="#f1f5f9"
-                style={{ borderRadius: "3px", overflow: "hidden" }}
-              >
-                <BoutiqueBox
-                  height="100%"
-                  style={{
-                    width: `${Math.min(100, Math.max(5, passwordStrength.score))}%`,
-                    backgroundColor: passwordStrength.color,
-                    transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
-                    borderRadius: "3px",
-                  }}
-                />
-              </BoutiqueBox>
-            </BoutiqueStack>
+                <BoutiqueBox height={6} background="#f1f5f9" style={{ borderRadius: 3, overflow: "hidden" }}>
+                  <BoutiqueBox height="100%" style={{
+                    width: `${(passwordStrength.score + 1) * 20}%`,
+                    backgroundColor: strengthColor,
+                  }} />
+                </BoutiqueBox>
+              </BoutiqueStack>
+            ) : null}
 
             {/* Real-time Match Indicator */}
             {formData.confirmPassword &&
               passwordsMatch !== null &&
-              !errors.confirmPassword && (
+              !errors.confirmPassword && (!passwordsMatch || !passwordStrength.error) && (
                 <BoutiqueBox
                   direction="row"
                   align="center"

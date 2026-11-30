@@ -8,7 +8,7 @@ import BoutiqueStack from "../common/boutique/BoutiqueStack";
 import BoutiqueText from "../common/boutique/BoutiqueText";
 import { BQ_COLORS } from "../common/boutique/BoutiqueTheme";
 
-import { validateAccountPassword } from "../../domain/passwordRules";
+import { getPasswordIdentity, PASSWORD_HINT, validateAccountPassword } from "../../domain/passwordStrength";
 
 export default function AccountSecurityManagement({ user, onChangePassword }) {
   const t = (value) => translateText(value, user?.preferences?.language);
@@ -16,6 +16,7 @@ export default function AccountSecurityManagement({ user, onChangePassword }) {
   const [message, setMessage] = useState(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const passwordError = passwords.next ? validateAccountPassword(passwords.next, getPasswordIdentity(user)) : "";
   const usesLocalPassword = user?.authProvider !== "google";
 
   const updatePassword = (key, value) => {
@@ -29,7 +30,6 @@ export default function AccountSecurityManagement({ user, onChangePassword }) {
       setMessage({ type: "error", text: t("Complete all password fields.") });
       return;
     }
-    const passwordError = validateAccountPassword(passwords.next);
     if (passwordError) {
       setMessage({ type: "error", text: t(passwordError) });
       return;
@@ -84,7 +84,7 @@ export default function AccountSecurityManagement({ user, onChangePassword }) {
             <form onSubmit={submitPassword}>
               <BoutiqueStack gap={14}>
                 <BoutiqueInput maxLength={128} label={t("Current Password")} aria-label={t("Current Password")} language={user?.preferences?.language} type="password" autoComplete="current-password" value={passwords.current} onChange={(event) => updatePassword("current", event.target.value)} />
-                <BoutiqueInput maxLength={128} label={t("New Password")} aria-label={t("New Password")} language={user?.preferences?.language} type="password" autoComplete="new-password" value={passwords.next} onChange={(event) => updatePassword("next", event.target.value)} hint={t("Use 8–25 characters with uppercase, lowercase, a number, and a symbol.")} />
+                <BoutiqueInput maxLength={128} label={t("New Password")} aria-label={t("New Password")} language={user?.preferences?.language} type="password" autoComplete="new-password" value={passwords.next} onChange={(event) => updatePassword("next", event.target.value)} hint={t(passwordError || PASSWORD_HINT)} status={passwordError ? "error" : null} />
                 <BoutiqueInput maxLength={128} label={t("Confirm New Password")} aria-label={t("Confirm New Password")} language={user?.preferences?.language} type="password" autoComplete="new-password" value={passwords.confirm} onChange={(event) => updatePassword("confirm", event.target.value)} />
                 <BoutiqueBox direction="row" gap={10} wrap="wrap">
                   <BoutiqueButton type="submit" loading={saving}>{t("Save New Password")}</BoutiqueButton>

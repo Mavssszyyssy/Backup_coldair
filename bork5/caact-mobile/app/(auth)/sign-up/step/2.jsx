@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Button from "../../../../components/ui/Button";
@@ -21,10 +21,8 @@ import {
   validateConfirmPassword,
   PERSON_NAME_MAX_LENGTH,
   validatePersonName,
-  validatePasswordStrength,
-  getWeakPasswordAdvice,
-  passwordStrengthLabel,
 } from "../../../../utils/authValidation";
+import { getPasswordIdentity, validateAccountPassword } from "../../../../utils/passwordStrength";
 
 function defaultAliasFromEmail(email) {
   const normalized = normalizeEmail(email);
@@ -54,12 +52,16 @@ export default function SignUpStep2() {
   const normalizedEmail = useMemo(() => normalizeEmail(draft.email), [draft.email]);
   const aliasPlaceholder = useMemo(() => defaultAliasFromEmail(normalizedEmail) || "juan.dc", [normalizedEmail]);
   const finalAlias = useMemo(() => form.alias.trim() || aliasPlaceholder, [aliasPlaceholder, form.alias]);
-  const passwordScore = useMemo(() => form.password ? validatePasswordStrength(form.password).score : null, [form.password]);
+  const passwordIdentity = getPasswordIdentity({ ...form, alias: finalAlias, email: normalizedEmail });
 
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     updateDraft({ [key]: value });
-    setErrors((prev) => ({ ...prev, [key]: "" }));
+    setErrors((prev) => ({
+      ...prev,
+      [key]: "",
+      ...(["alias", "name_first", "name_last"].includes(key) ? { password: "" } : {}),
+    }));
     if (key === "alias") setAliasStatus(null);
   };
 
@@ -74,10 +76,8 @@ export default function SignUpStep2() {
     if (lastNameError) nextErrors.name_last = t(lastNameError);
     if (suffixError) nextErrors.suffix = t(suffixError);
     if (aliasError) nextErrors.alias = t(aliasError);
-    if (!form.password) nextErrors.password = t("Password is required.");
-    else if (form.password.length < 8) nextErrors.password = t("Password must be at least 8 characters.");
-    else if (form.password.length > 25) nextErrors.password = t("Password must not exceed 25 characters.");
-    else if ((passwordScore ?? 0) < 65) nextErrors.password = t(getWeakPasswordAdvice(form.password));
+    const passwordError = validateAccountPassword(form.password, passwordIdentity);
+    if (passwordError) nextErrors.password = t(passwordError);
     if (confirmPasswordError) nextErrors.confirmPassword = t(confirmPasswordError);
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -120,9 +120,6 @@ export default function SignUpStep2() {
     }
   };
 
-  const scoreColor = passwordScore === null ? COLORS.textMuted : passwordScore < 40 ? COLORS.danger : passwordScore < 65 ? COLORS.warning : COLORS.success;
-  const scoreLabel = passwordScore === null ? "" : t(passwordStrengthLabel(passwordScore));
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bg }}>
       <KeyboardAwareScrollView contentContainerStyle={{ padding: SPACING.md }}>
@@ -139,9 +136,9 @@ export default function SignUpStep2() {
         </Card>
 
         <Card>
-          <PasswordField label={t("Password")} value={form.password} maxLength={25} onChangeText={(value) => updateField("password", value)} error={errors.password} />
-          {passwordScore !== null ? <View style={{ flexDirection: "row", alignItems: "center", marginTop: SPACING.xs }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: scoreColor, marginRight: SPACING.xs }} /><Text style={{ color: scoreColor, fontWeight: FONT.bold, fontSize: FONT.sm }}>{t("Strength:")} {scoreLabel} ({passwordScore}/100)</Text></View> : null}
-          <PasswordField label={t("Confirm Password")} value={form.confirmPassword} maxLength={25} onChangeText={(value) => updateField("confirmPassword", value)} error={errors.confirmPassword} />
+          <PasswordField label={t("Password")} value={form.password} onChangeText={(value) => updateField("password", value)}
+            error={errors.password} passwordIdentity={passwordIdentity} translate={t} showRequirements />
+          <PasswordField label={t("Confirm Password")} value={form.confirmPassword} onChangeText={(value) => updateField("confirmPassword", value)} error={errors.confirmPassword} />
         </Card>
       </KeyboardAwareScrollView>
 

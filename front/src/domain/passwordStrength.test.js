@@ -1,21 +1,20 @@
-import { expect, test } from 'vitest';
-import { calculatePasswordStrength, passwordStrengthLabel, validateRegistrationPassword } from './passwordStrength';
-import { validateAccountPassword } from './passwordRules';
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, test } from "vitest";
+import { assessPassword, validateAccountPassword } from "./passwordStrength";
 
-test('registration password strength never exceeds 100', () => {
-  expect(calculatePasswordStrength('CorrectHorseBatteryStaple!29')).toBe(100);
-  expect(calculatePasswordStrength('A-very-long-unpredictable-password!2026')).toBeLessThanOrEqual(100);
+test("web and mobile use the backend password policy", () => {
+  const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8")
+    .split(/\r?\n/).slice(1).join("\n")
+    .replace(/^(?:module\.exports =|export) /m, "");
+  const expected = read("../backend/src/domain/passwordStrength.js");
+  expect(read("src/domain/passwordStrength.js")).toBe(expected);
+  expect(read("../bork5/caact-mobile/utils/passwordStrength.js")).toBe(expected);
 });
 
-test('registration password labels follow normalized score boundaries', () => {
-  expect(passwordStrengthLabel(35)).toBe('Weak');
-  expect(passwordStrengthLabel(60)).toBe('Moderate');
-  expect(passwordStrengthLabel(80)).toBe('Strong');
-  expect(passwordStrengthLabel(100)).toBe('Excellent');
-});
-
-test("suggests the missing characters without echoing the entered password", () => {
-  expect(validateRegistrationPassword("password123")).toMatch(/uppercase.*symbol/);
-  expect(validateAccountPassword("Distinct1")).toMatch(/Add a symbol/);
-  expect(validateAccountPassword("Distinct1")).not.toContain("Distinct1");
+test("the strength label agrees with validation", () => {
+  expect(assessPassword("River.Customer2026!", ["river.customer"])).toMatchObject({
+    label: "Weak", error: expect.stringMatching(/username/),
+  });
+  expect(validateAccountPassword("Planet velvet 7 drift copper#")).toBe("");
 });

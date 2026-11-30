@@ -1,4 +1,4 @@
-import { validateRegistrationPassword } from "../passwordStrength";
+import { getPasswordIdentity, validateAccountPassword } from "../passwordStrength";
 import { isValidEmailFormat } from "../emailPolicy";
 import { validatePersonName } from "../personNameValidation";
 
@@ -51,7 +51,7 @@ export function validateRegistrationProfile(
     }
   }
 
-  const passwordError = validateRegistrationPassword(formData.password);
+  const passwordError = validateAccountPassword(formData.password, getPasswordIdentity(formData));
   if (passwordError) errors.password = passwordError;
 
   if (!formData.confirmPassword) {
@@ -124,7 +124,7 @@ export function validateProfileAndSecurityStep(formData) {
     }
   }
 
-  const passwordError = validateRegistrationPassword(formData.password);
+  const passwordError = validateAccountPassword(formData.password, getPasswordIdentity(formData));
   if (passwordError) errors.password = passwordError;
 
   if (!formData.confirmPassword) {

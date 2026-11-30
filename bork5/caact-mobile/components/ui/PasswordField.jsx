@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, RADIUS, SPACING, TYPE } from "../../constants/theme";
-import { getAccountPasswordRequirements, PASSWORD_INPUT_MAX_LENGTH } from "../../utils/authValidation";
+import { assessPassword, PASSWORD_HINT, PASSWORD_INPUT_MAX_LENGTH } from "../../utils/passwordStrength";
 
 export default function PasswordField({
   label,
@@ -15,8 +15,13 @@ export default function PasswordField({
   style,
   editable = true,
   showRequirements = false,
+  passwordIdentity,
+  translate = (message) => message,
 }) {
   const [visible, setVisible] = useState(false);
+  const assessment = showRequirements && value ? assessPassword(value, passwordIdentity) : null;
+  const passwordError = error || assessment?.error;
+  const guidance = error ? "" : assessment?.error || (!assessment ? PASSWORD_HINT : "");
 
   return (
     <View style={{ marginBottom: SPACING.sm + 6 }}>
@@ -37,7 +42,7 @@ export default function PasswordField({
             backgroundColor: COLORS.surface,
             borderRadius: RADIUS.md,
             borderWidth: 1,
-            borderColor: error ? COLORS.danger : COLORS.borderInput,
+            borderColor: passwordError ? COLORS.danger : COLORS.borderInput,
             flexDirection: "row",
             alignItems: "center",
             paddingHorizontal: SPACING.md - 2,
@@ -54,6 +59,7 @@ export default function PasswordField({
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={!visible}
+          autoComplete={showRequirements ? "new-password" : undefined}
           maxLength={maxLength}
           placeholder={placeholder}
           placeholderTextColor={COLORS.textSecondary}
@@ -76,12 +82,16 @@ export default function PasswordField({
         </Pressable>
       </View>
 
-      {showRequirements ? <View accessibilityLabel="Password requirements" style={{ marginTop: SPACING.sm }}>
-        {getAccountPasswordRequirements(value).map((rule) => <Text key={rule.label}
-          style={[TYPE.caption, { color: rule.met && value ? COLORS.primary : COLORS.textSecondary, marginBottom: SPACING.xs }]}>
-          {rule.met && value ? "✓" : "○"} {rule.label}
-        </Text>)}
-      </View> : null}
+      {showRequirements && assessment ? (
+        <Text style={[TYPE.caption, { color: passwordError ? COLORS.danger : COLORS.primary, marginTop: SPACING.xs }]}>
+          {translate("Strength:")} {translate(assessment.label)}
+        </Text>
+      ) : null}
+      {showRequirements && guidance ? (
+        <Text style={[TYPE.caption, { color: passwordError ? COLORS.danger : COLORS.textSecondary, marginTop: SPACING.xs }]}>
+          {translate(guidance)}
+        </Text>
+      ) : null}
       {error ? (
         <Text
           style={[TYPE.caption, {

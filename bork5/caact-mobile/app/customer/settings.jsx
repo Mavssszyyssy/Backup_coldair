@@ -11,6 +11,7 @@ import Section from "../../components/ui/Section";
 import StickyActionBar from "../../components/ui/StickyActionBar";
 import TextField from "../../components/ui/TextField";
 import PasswordField from "../../components/ui/PasswordField";
+import { getPasswordIdentity } from "../../utils/passwordStrength";
 import { COLORS, FONT, SPACING } from "../../constants/theme";
 import { useUserContext } from "../../context/UserContext";
 import useUnsavedProfileChanges from "../../hooks/useUnsavedProfileChanges";
@@ -289,7 +290,7 @@ export default function CustomerSettingsScreen() {
   const requestExit = useUnsavedProfileChanges({ editing: isEditing, dirty: hasUnsavedChanges, saving, closeEditor, t });
 
   const savePassword = async () => {
-    const validationError = validateAccountPassword(newPassword);
+    const validationError = validateAccountPassword(newPassword, getPasswordIdentity(current));
     if (!currentPassword || validationError || newPassword !== confirmPassword) {
       Alert.alert(t("Check your password"), t(!currentPassword ? "Enter your current password." : validationError || "New passwords do not match."));
       return;
@@ -517,7 +518,7 @@ export default function CustomerSettingsScreen() {
         </Section>
       </> : securityMode === "password" ? <Section title={t("Reset Password")}>
         <PasswordField label={t("Current Password")} value={currentPassword} onChangeText={setCurrentPassword} editable={!saving} />
-        <PasswordField label={t("New Password")} value={newPassword} onChangeText={setNewPassword} showRequirements editable={!saving} />
+        <PasswordField label={t("New Password")} value={newPassword} onChangeText={setNewPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements editable={!saving} />
         <PasswordField label={t("Confirm New Password")} value={confirmPassword} onChangeText={setConfirmPassword} editable={!saving} />
       </Section> : isEditingAddress ? <>
         <Section title={t("Address details")}>

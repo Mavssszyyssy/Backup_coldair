@@ -46,17 +46,17 @@ test('real screens, session and API client recover a committed setup after a los
   await fireEvent.press(screen.getByText('Verify and Sign In'));
   await screen.findByText('Technician Setup');
   await fireEvent.changeText(screen.getByLabelText('Contact Number'), '09123456789');
-  await fireEvent.changeText(screen.getByLabelText('New Password'), 'Abcdef1#');
-  await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'Abcdef1#');
+  await fireEvent.changeText(screen.getByLabelText('New Password'), 'Planet velvet 7 drift copper#');
+  await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'Planet velvet 7 drift copper#');
   await fireEvent.press(screen.getByText('Save and Continue'));
   expect(alert).toHaveBeenCalledWith('Setup not completed', 'Phone number is already in use.');
-  expect(screen.getByLabelText('New Password').props.value).toBe('Abcdef1#');
+  expect(screen.getByLabelText('New Password').props.value).toBe('Planet velvet 7 drift copper#');
   await fireEvent.changeText(screen.getByLabelText('Contact Number'), '09987654321');
   await fireEvent.press(screen.getByText('Save and Continue'));
   await screen.findByText('Technician work home');
   expect(writes).toEqual([
-    { phone: '09123456789', newPassword: 'Abcdef1#' },
-    { phone: '09987654321', newPassword: 'Abcdef1#' },
+    { phone: '09123456789', newPassword: 'Planet velvet 7 drift copper#' },
+    { phone: '09987654321', newPassword: 'Planet velvet 7 drift copper#' },
   ]);
   alert.mockRestore();
 }, 15000);

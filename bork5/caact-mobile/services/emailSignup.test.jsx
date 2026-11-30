@@ -93,8 +93,18 @@ test("profile requires verified email and never infers staff role from email", a
   await fireEvent.changeText(view.getByPlaceholderText("First name"), "Ana");
   await fireEvent.changeText(view.getByPlaceholderText("Last name"), "Santos");
   await fireEvent.changeText(view.getByLabelText("Username"), "customer.alias");
-  await fireEvent.changeText(view.getByLabelText("Password"), "StrongPass1!");
-  await fireEvent.changeText(view.getByLabelText("Confirm Password"), "StrongPass1!");
+  await fireEvent.changeText(view.getByLabelText("Password"), "customer.alias2026!");
+  await fireEvent.changeText(view.getByLabelText("Confirm Password"), "customer.alias2026!");
+  await fireEvent.press(view.getByText("Continue to delivery address"));
+  expect(view.getByText(/unrelated to your username/i)).toBeTruthy();
+  expect(mockPush).not.toHaveBeenCalled();
+  await fireEvent.changeText(view.getByLabelText("Password"), "f9 Qp4 m");
+  await fireEvent.changeText(view.getByLabelText("Confirm Password"), "f9 Qp4 m");
+  expect(view.getByText("Add a symbol such as !, @, or #.")).toBeTruthy();
+  await fireEvent.press(view.getByText("Continue to delivery address"));
+  expect(mockPush).not.toHaveBeenCalled();
+  await fireEvent.changeText(view.getByLabelText("Password"), "f9#Qp4$m");
+  await fireEvent.changeText(view.getByLabelText("Confirm Password"), "f9#Qp4$m");
   await fireEvent.press(view.getByText("Continue to delivery address"));
   await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/sign-up/step/3"));
   expect(view.queryByText(/Role detected/)).toBeNull();
@@ -105,7 +115,7 @@ test("optional address can be skipped and registration keeps legal and email pro
   await act(async () => updateDraftForTest({
     legalConsent: { app: true, service: true, warranty: true, privacy: true },
     email: "customer@example.com", emailVerified: true, registrationVerificationToken: "email-proof",
-    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "StrongPass1!",
+    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "Saffron window orbit trampoline7!",
   }));
   await fireEvent.press(view.getByText("Skip for now"));
   await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(expect.objectContaining({
@@ -123,7 +133,7 @@ test("only the selected address action shows progress during registration", asyn
   await act(async () => updateDraftForTest({
     legalConsent: { app: true, service: true, warranty: true, privacy: true },
     email: "customer@example.com", emailVerified: true, registrationVerificationToken: "email-proof",
-    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "StrongPass1!",
+    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "Saffron window orbit trampoline7!",
   }));
   fireEvent.press(view.getByText("Skip for now"));
   await waitFor(() => expect(view.getByText("Creating account...")).toBeTruthy());
@@ -138,7 +148,7 @@ test("creating with an address requires complete location fields", async () => {
   await act(async () => updateDraftForTest({
     legalConsent: { app: true, service: true, warranty: true, privacy: true },
     email: "customer@example.com", emailVerified: true, registrationVerificationToken: "email-proof",
-    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "StrongPass1!",
+    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "Saffron window orbit trampoline7!",
   }));
   await fireEvent.press(view.getByText("Save Location"));
   expect(mockRegister).not.toHaveBeenCalled();

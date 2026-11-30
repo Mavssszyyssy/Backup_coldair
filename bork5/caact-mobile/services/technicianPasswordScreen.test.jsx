@@ -100,24 +100,19 @@ test('technician password UI sends current and new password to the dedicated act
   await fireEvent.press(screen.getByText('Reset Password'));
   expect(screen.queryByText('Sign out')).toBeNull();
   await fireEvent.changeText(screen.getByLabelText('Current Password'), 'OldPass123!');
-  await fireEvent.changeText(screen.getByLabelText('New Password'), 'NewPass123!');
-  await fireEvent.changeText(screen.getByLabelText('Confirm New Password'), 'NewPass123!');
+  await fireEvent.changeText(screen.getByLabelText('New Password'), 'Planet velvet 7 drift copper#');
+  await fireEvent.changeText(screen.getByLabelText('Confirm New Password'), 'Planet velvet 7 drift copper#');
   await fireEvent.press(screen.getByRole('button', { name: 'Reset Password' }));
-  await waitFor(() => expect(mockChange).toHaveBeenCalledWith({ currentPassword: 'OldPass123!', newPassword: 'NewPass123!' }));
+  await waitFor(() => expect(mockChange).toHaveBeenCalledWith({ currentPassword: 'OldPass123!', newPassword: 'Planet velvet 7 drift copper#' }));
   expect(mockUpdate).not.toHaveBeenCalled();
 });
 
 test('password validation agrees with server rules before submission', () => {
-  for (const value of ['LongPassword123', 'onlylowercase!', 'A1!shor', 'Valid123! ', 'Valid123!\n', 'Valid123!\u0000']) expect(validateAccountPassword(value)).not.toBe('');
-  expect(validateAccountPassword('StrongPass123!')).toBe('');
-  for (const symbol of '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~') expect(validateAccountPassword(`Valid123${symbol}`)).toBe('');
-  expect(validateAccountPassword('Abcdef1.')).toBe('');
-  expect(validateAccountPassword('A'.repeat(22) + 'a1.')).toBe('');
-  expect(validateAccountPassword('A'.repeat(26) + '1!')).not.toBe('');
-  expect(validateAccountPassword('lowercase123!')).toContain('uppercase');
-  expect(validateAccountPassword('UPPERCASE123!')).toContain('lowercase');
-  expect(validateAccountPassword('NoNumbers!')).toContain('number');
-  expect(validateAccountPassword('NoSymbol123')).toContain('symbol');
+  expect(validateAccountPassword('Planet velvet 7 drift copper#')).toBe('');
+  expect(validateAccountPassword('Qv7#h2A')).toMatch(/8 characters/);
+  expect(validateAccountPassword('123456789qwertyABC!')).toMatch(/sequences/);
+  expect(validateAccountPassword('Fixture.Username2026!', ['fixture.username'])).toMatch(/username/);
+  expect(validateAccountPassword('é'.repeat(37))).toMatch(/72 bytes/);
 });
 
 test('password fields preserve input, allow visibility checks, and report failed saves without losing it', async () => {
@@ -128,16 +123,16 @@ test('password fields preserve input, allow visibility checks, and report failed
   const next = screen.getByLabelText('New Password');
   expect(next.props.autoCapitalize).toBe('none');
   expect(next.props.autoCorrect).toBe(false);
-  expect(next.props.maxLength).toBe(128); // Keep room to reject passwords above the 25-character policy.
+  expect(next.props.maxLength).toBe(128); // Keep room to reject passwords above the 72-byte policy.
   await fireEvent.changeText(screen.getByLabelText('Current Password'), 'OldPass123!');
-  await fireEvent.changeText(next, 'NewPass123.');
-  await fireEvent.changeText(screen.getByLabelText('Confirm New Password'), 'NewPass123.');
+  await fireEvent.changeText(next, 'Woven meadow quartz sailboat9!');
+  await fireEvent.changeText(screen.getByLabelText('Confirm New Password'), 'Woven meadow quartz sailboat9!');
   await fireEvent.press(screen.getByLabelText('Show new password'));
   expect(screen.getByLabelText('New Password').props.secureTextEntry).toBe(false);
-  expect(screen.getByLabelText('New Password').props.value).toBe('NewPass123.');
+  expect(screen.getByLabelText('New Password').props.value).toBe('Woven meadow quartz sailboat9!');
   await fireEvent.press(screen.getByRole('button', { name: 'Reset Password' }));
   await waitFor(() => expect(alert).toHaveBeenCalledWith('Password not changed', 'Connection interrupted'));
-  expect(screen.getByLabelText('New Password').props.value).toBe('NewPass123.');
+  expect(screen.getByLabelText('New Password').props.value).toBe('Woven meadow quartz sailboat9!');
   mockChange.mockResolvedValue({ success: true });
   await fireEvent.press(screen.getByRole('button', { name: 'Reset Password' }));
   expect(await screen.findByText('Password changed successfully.')).toBeTruthy();
@@ -179,8 +174,8 @@ test('a pending password save cannot be cancelled while the server may still app
   await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}><TechProfile /></SafeAreaProvider>);
   await fireEvent.press(screen.getByText('Reset Password'));
   await fireEvent.changeText(screen.getByLabelText('Current Password'), 'OldPass123!');
-  await fireEvent.changeText(screen.getByLabelText('New Password'), 'NewPass123!');
-  await fireEvent.changeText(screen.getByLabelText('Confirm New Password'), 'NewPass123!');
+  await fireEvent.changeText(screen.getByLabelText('New Password'), 'Planet velvet 7 drift copper#');
+  await fireEvent.changeText(screen.getByLabelText('Confirm New Password'), 'Planet velvet 7 drift copper#');
   const pendingSave = fireEvent.press(screen.getByRole('button', { name: 'Reset Password' }));
   await waitFor(() => expect(screen.getByLabelText('New Password').props.editable).toBe(false));
   try {
@@ -191,7 +186,7 @@ test('a pending password save cannot be cancelled while the server may still app
     await act(async () => { finish({ success: false, error: 'Server unavailable' }); });
     await pendingSave;
   }
-  expect(screen.getByLabelText('New Password').props.value).toBe('NewPass123!');
+  expect(screen.getByLabelText('New Password').props.value).toBe('Planet velvet 7 drift copper#');
   expect(screen.getByRole('button', { name: 'Cancel' }).props.accessibilityState.disabled).toBe(false);
   alert.mockRestore();
 });

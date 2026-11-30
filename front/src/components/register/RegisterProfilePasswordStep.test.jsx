@@ -9,11 +9,11 @@ vi.mock("../../config/api", () => ({ apiRequest: vi.fn(async () => ({ available:
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-function RegistrationProfile() {
-  const [formData, setFormData] = useState({ email: "customer@gmail.com", alias: "", password: "", confirmPassword: "" });
+function RegistrationProfile({ onNext = vi.fn() }) {
+  const [formData, setFormData] = useState({ email: "customer@gmail.com", firstName: "River", lastName: "Santos", alias: "", password: "", confirmPassword: "" });
   return <RegisterProfilePasswordStep formData={formData} errors={{}}
     onFieldChange={(field, value) => setFormData(previous => ({ ...previous, [field]: value }))}
-    detectedRole="customer" onNext={vi.fn()} onCancel={vi.fn()} />;
+    detectedRole="customer" onNext={onNext} onCancel={vi.fn()} />;
 }
 
 it("leaves username blank without an email-derived placeholder or automatic availability requests", async () => {
@@ -64,4 +64,25 @@ it("localizes profile controls without translating account data", () => {
   expect(screen.getByDisplayValue("Santos")).toHaveAttribute("maxlength", "20");
   expect(screen.getByDisplayValue("maria.santos")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /magpatuloy/i })).toBeInTheDocument();
+});
+
+it("rejects a password based on the chosen username even when the confirmation matches", () => {
+  const onNext = vi.fn();
+  render(<RegistrationProfile onNext={onNext} />);
+  fireEvent.change(screen.getByLabelText("Username"), { target: { value: "River.Customer" } });
+  const password = screen.getByLabelText("Password");
+  const confirm = screen.getByLabelText("Confirm Password");
+  for (const input of [password, confirm]) fireEvent.change(input, { target: { value: "River.Customer2026!" } });
+  expect(screen.getByText(/unrelated to your username/i)).toBeInTheDocument();
+  expect(screen.queryByText("Strong")).not.toBeInTheDocument();
+  expect(screen.queryByText("Passwords match")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(onNext).not.toHaveBeenCalled();
+  for (const input of [password, confirm]) fireEvent.change(input, { target: { value: "f9 Qp4 m" } });
+  expect(screen.getByText("Add a symbol such as !, @, or #.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(onNext).not.toHaveBeenCalled();
+  for (const input of [password, confirm]) fireEvent.change(input, { target: { value: "f9#Qp4$m" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(onNext).toHaveBeenCalledOnce();
 });

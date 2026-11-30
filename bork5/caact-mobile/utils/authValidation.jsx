@@ -1,11 +1,10 @@
 // utils/authValidation.js
 
-import zxcvbn from "zxcvbn";
+import { getPasswordIdentity, validateAccountPassword } from "./passwordStrength";
+export { PASSWORD_INPUT_MAX_LENGTH, validateAccountPassword } from "./passwordStrength";
 
 export const EMAIL_REGEX = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 export const EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE = "This email domain is not allowed. Please use a valid and supported email provider.";
-export const PASSWORD_MAX_LENGTH = 25;
-export const PASSWORD_INPUT_MAX_LENGTH = 128;
 export const FORMATTED_MOBILE_INPUT_MAX_LENGTH = 32;
 export const ACCOUNT_SUFFIX_MAX_LENGTH = 12;
 
@@ -141,21 +140,7 @@ export function validatePhone(phone) {
   return "";
 }
 
-export function validatePassword(password) {
-  if (!password) {
-    return "Password is required.";
-  }
-
-  if (String(password).length < 8) {
-    return "Password must be at least 8 characters.";
-  }
-
-  if (String(password).length > PASSWORD_MAX_LENGTH) {
-    return `Password must not exceed ${PASSWORD_MAX_LENGTH} characters.`;
-  }
-
-  return "";
-}
+export const validatePassword = validateAccountPassword;
 
 export function validateConfirmPassword(password, confirmPassword) {
   if (!confirmPassword) {
@@ -167,28 +152,6 @@ export function validateConfirmPassword(password, confirmPassword) {
   }
 
   return "";
-}
-
-// Account password changes use the backend's stronger policy, unlike sign-in
-// and legacy initial credentials which must continue to be accepted as-is.
-export function validateAccountPassword(password) {
-  const lengthError = validatePassword(password);
-  if (lengthError) return lengthError;
-  const missing = getAccountPasswordRequirements(password).filter((rule) => !rule.met);
-  return missing.length ? `Password needs: ${missing.map((rule) => rule.label).join('; ')}.` : "";
-}
-
-export function getAccountPasswordRequirements(password = "") {
-  const value = String(password);
-  return [
-    { label: "8–25 characters", met: value.length >= 8 && value.length <= 25 },
-    { label: "an uppercase letter (A–Z)", met: /[A-Z]/.test(value) },
-    { label: "a lowercase letter (a–z)", met: /[a-z]/.test(value) },
-    { label: "a number (0–9)", met: /\d/.test(value) },
-    // Any printable ASCII punctuation counts, not just seven selected symbols.
-    { label: "a symbol (for example ! @ # . _ -)", met: /[!-/:-@\[-`{-~]/.test(value) },
-    { label: "no spaces or control characters", met: !/[\s\u0000-\u001f\u007f]/.test(value) },
-  ];
 }
 
 export function validateLoginForm({ email, password }) {
@@ -218,7 +181,7 @@ export function validateRegistrationForm({
   const firstNameError = validatePersonName(name_first, "First name");
   const emailError = validateEmail(email);
   const phoneError = validatePhone(phone);
-  const passwordError = validatePassword(password);
+  const passwordError = validateAccountPassword(password, getPasswordIdentity({ name_first, email }));
   const confirmPasswordError = validateConfirmPassword(
     password,
     confirmPassword,
@@ -236,24 +199,3 @@ export function validateRegistrationForm({
 export function hasValidationErrors(errors = {}) {
   return Object.keys(errors).length > 0;
 }
-
-export function validatePasswordStrength(password) {
-  if (!password) return { score: 0 };
-  const result = zxcvbn(String(password));
-  const rawScore = Math.floor(Number(result.guesses_log10 || 0) * 10);
-  return { score: Math.min(100, Math.max(0, rawScore)) };
-}
-
-export function passwordStrengthLabel(score = 0) {
-  const normalized = Math.min(100, Math.max(0, Number(score) || 0));
-  if (normalized < 40) return "Weak";
-  if (normalized < 65) return "Moderate";
-  if (normalized < 100) return "Strong";
-  return "Excellent";
-}
-
-export const getWeakPasswordAdvice = (value) => {
-  const missing = getAccountPasswordRequirements(value).slice(1, 5).filter((rule) => !rule.met).map((rule) => rule.label);
-  const advice = "Choose a longer, less predictable password. Avoid common words, dates, and keyboard patterns.";
-  return missing.length ? advice + " Try adding " + missing.join(", ") + "." : advice;
-};

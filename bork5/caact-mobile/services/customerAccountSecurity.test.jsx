@@ -163,10 +163,10 @@ test("customer mobile changes a password with current-password verification", as
   await render(<CustomerSettingsScreen />);
   await fireEvent.press(screen.getByRole("button", { name: "Reset Password" }));
   await fireEvent.changeText(screen.getByLabelText("Current Password"), "OldPass123!");
-  await fireEvent.changeText(screen.getByLabelText("New Password"), "NewPass123!");
-  await fireEvent.changeText(screen.getByLabelText("Confirm New Password"), "NewPass123!");
+  await fireEvent.changeText(screen.getByLabelText("New Password"), "Planet velvet 7 drift copper#");
+  await fireEvent.changeText(screen.getByLabelText("Confirm New Password"), "Planet velvet 7 drift copper#");
   await fireEvent.press(screen.getByRole("button", { name: "Reset Password" }));
-  await waitFor(() => expect(mockChangePassword).toHaveBeenCalledWith({ currentPassword: "OldPass123!", newPassword: "NewPass123!" }));
+  await waitFor(() => expect(mockChangePassword).toHaveBeenCalledWith({ currentPassword: "OldPass123!", newPassword: "Planet velvet 7 drift copper#" }));
   expect(await screen.findByText("Password changed successfully.")).toBeTruthy();
 });
 
