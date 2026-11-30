@@ -167,6 +167,7 @@ function Login() {
     setAuthMessage("");
     try {
       const result = await resendLoginEmail(challengeToken);
+      setVerificationCode("");
       if (result?.challengeToken) setChallengeToken(result.challengeToken);
       applyResendDeadline(result);
       setAuthMessage(result?.message || "A new sign-in code was sent.");

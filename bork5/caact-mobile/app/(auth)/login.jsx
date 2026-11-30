@@ -1,7 +1,7 @@
 // app/(auth)/login.jsx
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Button from "../../components/ui/Button";
@@ -32,6 +32,7 @@ export function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [challengeToken, setChallengeToken] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
+  const [codeResent, setCodeResent] = useState(false);
   const [maskedEmail, setMaskedEmail] = useState("");
 
   const updateField = (key, value) => {
@@ -149,6 +150,7 @@ export function LoginScreen() {
 
         {challengeToken ? (
           <View style={{ gap: SPACING.xs, marginTop: SPACING.sm }}>
+            {codeResent ? <Text accessibilityLiveRegion="polite">{t("A new sign-in code was sent.")}</Text> : null}
             <Button
               title={submitting ? t("Resending…") : secondsRemaining > 0 ? `${t("Resend code")} (${secondsRemaining}s)` : t("Resend code")}
               onPress={async () => {
@@ -160,6 +162,7 @@ export function LoginScreen() {
                   if (result.challengeToken) setChallengeToken(result.challengeToken);
                   if (result.success) {
                     setVerificationCode("");
+                    setCodeResent(true);
                     useServerDeadline(result.resendAvailableAt, 60);
                   } else if (result.retryAfterSeconds) {
                     useServerDeadline("", result.retryAfterSeconds);
@@ -183,6 +186,7 @@ export function LoginScreen() {
                 setVerificationCode("");
                 setMaskedEmail("");
                 useServerDeadline("");
+                setCodeResent(false);
                 setErrors({});
               }}
               variant="ghost"

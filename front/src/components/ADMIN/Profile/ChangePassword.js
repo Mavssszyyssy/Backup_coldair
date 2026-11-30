@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useUser } from '../../../context/UserContext';
 import useAutoDismissMessage from '../../../hooks/useAutoDismissMessage';
+import { validateAccountPassword } from '../../../domain/passwordRules';
 import './styles.css';
 
 const ChangePassword = () => {
@@ -26,8 +27,9 @@ const ChangePassword = () => {
       setMessage('New password and confirmation do not match.');
       return;
     }
-    if (form.next.length > 25) {
-      setMessage('New password must not exceed 25 characters.');
+    const passwordError = validateAccountPassword(form.next);
+    if (passwordError) {
+      setMessage(passwordError);
       return;
     }
     try {

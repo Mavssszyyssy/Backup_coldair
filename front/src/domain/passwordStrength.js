@@ -1,4 +1,5 @@
 import zxcvbn from "zxcvbn";
+import { missingPasswordCharacters, passwordLengthError } from "./passwordRules";
 
 export const MIN_REGISTRATION_PASSWORD_SCORE = 65;
 
@@ -16,3 +17,12 @@ export const passwordStrengthLabel = (score = 0) => {
   if (normalized < 100) return "Strong";
   return "Excellent";
 };
+
+const weakPasswordAdvice = (value) => {
+  const missing = missingPasswordCharacters(value);
+  const advice = "Choose a longer, less predictable password. Avoid common words, dates, and keyboard patterns.";
+  return missing.length ? advice + " Try adding " + missing.join(", ") + "." : advice;
+};
+
+export const validateRegistrationPassword = (value) => passwordLengthError(value)
+  || (calculatePasswordStrength(value) < MIN_REGISTRATION_PASSWORD_SCORE ? weakPasswordAdvice(value) : "");

@@ -139,3 +139,46 @@ export const resolveReorderCartProduct = (item = {}, catalogProducts = []) => {
     id: currentProduct.id || snapshot.id,
   };
 };
+
+export const getCatalogDisplayName = ({ name = "", brand = "" } = {}) => {
+  const title = String(name).trim();
+  const prefix = String(brand).trim();
+  const withoutBrand = prefix && title.toLowerCase().startsWith(prefix.toLowerCase())
+    ? title.slice(prefix.length).trim()
+    : title;
+  return withoutBrand.replace(/\s*AC\s*$/i, "").trim() || title;
+};
+
+const catalogNameCollator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+export const compareCatalogNames = (a, b) =>
+  catalogNameCollator.compare(getCatalogDisplayName(a), getCatalogDisplayName(b));
+
+export const planCustomerReorder = (items, catalogue, cart = []) => {
+  const queued = new Map();
+  const unavailable = [];
+  const existingQuantities = new Map(cart.map((item) => [String(item.id), Number(item.quantity || 0)]));
+  for (const item of items) {
+    const product = matchReorderProduct(item, catalogue);
+    const quantity = Number(item.quantity);
+    const id = String(product?.id || "");
+    const requested = (existingQuantities.get(id) || 0) + (queued.get(id)?.quantity || 0) + quantity;
+    const stock = Number(product?.stock || 0);
+    if (!id || !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger(stock) || requested > stock) {
+      unavailable.push(item.name || "AC unit");
+      continue;
+    }
+    queued.set(id, { product, quantity: (queued.get(id)?.quantity || 0) + quantity });
+  }
+  return { additions: [...queued.values()], unavailable };
+};
+
+const matchReorderProduct = (item, catalogue) => {
+  const productId = String(item.productId || item.product_id || item.id || "");
+  const exactProduct = catalogue.find((product) => String(product.id) === productId);
+  if (exactProduct) return exactProduct;
+  const sku = String(item.sku || item.productSku || item.model || "").trim().toLowerCase();
+  if (!sku) return null;
+  const matches = catalogue.filter((product) =>
+    String(product.sku || product.model || "").trim().toLowerCase() === sku);
+  return matches.length === 1 ? matches[0] : null;
+};

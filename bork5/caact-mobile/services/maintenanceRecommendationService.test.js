@@ -66,3 +66,9 @@ test("customer support, service, and unit alerts open their exact records", () =
     category: "amp_due_soon",
   }, "customer")).toBe("/customer/units/unit-id?page=amp");
 });
+
+test("customer alerts use supported screens and leave an informational message in the inbox", () => {
+  expect(resolveNotificationRoute({ route: "/my-orders?orderId=example" }, "customer")).toBe("/customer/orders?orderId=example");
+  expect(resolveNotificationRoute({ route: "/customer/units" }, "customer")).toBe("/customer/home");
+  expect(resolveNotificationRoute({ type: "system", title: "General notice" }, "customer")).toBe("");
+});

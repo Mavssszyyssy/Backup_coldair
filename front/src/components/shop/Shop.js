@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiRequest } from "../../config/api";
 import { useCart } from "../../context/CartContext";
+import { alertDialog, confirmDialog } from "../../utils/dialog";
 import { useUser } from "../../context/UserContext";
 import { isFilipino, translateText } from "../../utils/customerI18n";
 import { resolveConfiguredBranch } from "../../domain/branches/branchRouting";
 import {
   getCatalogProductImageUrl,
+  compareCatalogNames,
   mapCatalogProductToCartProduct,
 } from "../../domain/cart/catalogCartProduct";
 import { deduplicateProducts } from "../../utils/productDeduplication";
@@ -55,11 +57,12 @@ const Shop = () => {
   const [backendProducts, setBackendProducts] = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
+  const [deliveryNotice, setDeliveryNotice] = useState("");
   const [fulfillmentBranch, setFulfillmentBranch] = useState("");
-  const [stockNotice, setStockNotice] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isSidebarOpen, setSidebarOpen] = useState(false);
-  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(Boolean(location.state?.openCart));
+  useEffect(() => { if (location.state?.openCart) setIsCartOpen(true); }, [location.key, location.state?.openCart]);
   const [cartNotice, setCartNotice] = useState(null);
   const purchaseInFlightRef = useRef(false);
   const catalogRequestRef = useRef(null);
@@ -115,20 +118,26 @@ const Shop = () => {
         };
         let branch = "";
         if (isAuthenticated) {
-          const addressResult = await apiRequest("/users/addresses?resolveDeliveryBranch=true", {
-            silentConnection: true, display: true, fresh,
-            onCached: (cached) => {
-              // Start the cached branch's catalogue immediately while the address
-              // refresh runs. A newer branch invalidates this display callback.
-              if (cached.deliveryBranch) void loadBranchProducts(cached.deliveryBranch).catch(() => {});
-            },
-          });
-          if (typeof addressResult.deliveryBranch === "string" && addressResult.deliveryBranch) {
-            branch = addressResult.deliveryBranch;
-          } else {
+          try {
+            const addressResult = await apiRequest("/users/addresses?resolveDeliveryBranch=true", {
+              silentConnection: true, display: true, fresh,
+              onCached: (cached) => {
+                if (cached.deliveryBranch) void loadBranchProducts(cached.deliveryBranch).catch(() => {});
+              },
+            });
+            branch = addressResult.deliveryBranch || "";
             const addresses = Array.isArray(addressResult.addresses) ? addressResult.addresses : [];
             const address = addresses.find((entry) => entry.isDefault) || addresses[0];
-            if (address) branch = await resolveConfiguredBranch(address, { display: true, fresh });
+            if (!branch && address) branch = await resolveConfiguredBranch(address, { display: true, fresh });
+            if (generation === catalogGenerationRef.current) setDeliveryNotice(!branch && address
+              ? "Your saved delivery address is outside our service areas. Choose a different address before ordering."
+              : "");
+          } catch (error) {
+            if (generation === catalogGenerationRef.current) setDeliveryNotice(
+              error?.status === 422
+                ? "Your saved delivery address is outside our service areas. Choose a different address before ordering."
+                : "Local stock could not be confirmed. Showing stock across all branches.",
+            );
           }
         }
         await loadBranchProducts(branch);
@@ -155,6 +164,7 @@ const Shop = () => {
     setBackendProducts([]);
     setFulfillmentBranch("");
     setCatalogError("");
+    setDeliveryNotice("");
     setCatalogLoading(true);
     fetchProducts();
     const pollId = window.setInterval(() => {
@@ -239,7 +249,7 @@ const Shop = () => {
           return (
             parseHP(b.specs || b.capacity) - parseHP(a.specs || a.capacity)
           );
-        if (sortBy === "name_asc") return a.name.localeCompare(b.name);
+        if (sortBy === "name_asc") return compareCatalogNames(a, b);
         return 0;
       });
   }, [
@@ -279,9 +289,8 @@ const Shop = () => {
 
   const preparePurchase = async (product, qty, buyNow) => {
     if (purchaseInFlightRef.current) return false;
-    setStockNotice("");
     if (!Number.isSafeInteger(Number(qty)) || !/^\d+$/.test(String(qty).trim()) || Number(qty) <= 0) {
-      setStockNotice(t("Enter a positive whole-number quantity."));
+      void alertDialog(t("Enter a positive whole-number quantity."));
       return false;
     }
     if (!product.inStock) {
@@ -299,9 +308,19 @@ const Shop = () => {
       const addressesResult = await apiRequest("/users/addresses", { fresh: true });
       const addresses = Array.isArray(addressesResult.addresses) ? addressesResult.addresses : [];
       const address = addresses.find((entry) => entry.isDefault) || addresses[0];
-      if (!address) throw new Error(t(buyNow ? "Please add a delivery address to continue." : "Save a delivery address before adding items to your cart."));
-      const branch = await resolveConfiguredBranch(address);
-      if (!branch) throw new Error(t(buyNow ? "This address is outside the current service areas. Choose another delivery address." : "Your delivery address is outside our service areas. Update it before adding items."));
+      const branch = address ? await resolveConfiguredBranch(address) : "";
+      if (!branch) {
+        const manage = await confirmDialog({
+          title: t("Delivery address needed"),
+          message: t(address
+            ? "Your delivery address is outside our service areas. Choose a different address before ordering."
+            : "Please add a delivery address to continue."),
+          confirmText: t("Manage saved addresses"),
+          cancelText: t("Cancel"),
+        });
+        if (manage) navigate("/settings?tab=addresses");
+        return false;
+      }
       const stockResult = await apiRequest(`/products/public?branch=${encodeURIComponent(branch)}`, { fresh: true });
       const availableProduct = (stockResult.products || []).find((entry) => String(entry.id || entry._id) === String(product.id));
       const available = Number(availableProduct?.stock || 0);
@@ -322,7 +341,7 @@ const Shop = () => {
       }
       return true;
     } catch (error) {
-      setStockNotice(error.message || t("Unable to confirm branch stock. Please try again."));
+      void alertDialog(error.message || t("Unable to confirm branch stock. Please try again."));
       return false;
     } finally {
       purchaseInFlightRef.current = false;
@@ -382,7 +401,6 @@ const Shop = () => {
           </span>
         </div>
       ) : null}
-      {stockNotice ? <div role="alert" style={{ margin: "12px 24px", padding: "12px", borderRadius: "8px", color: "#991b1b", background: "#fee2e2" }}>{stockNotice}</div> : null}
 
       <BoutiqueNotifications currentLanguage={currentLanguage} {...drawerProps} />
 
@@ -421,6 +439,7 @@ const Shop = () => {
           products={filteredProducts}
           loading={catalogLoading}
           error={t(catalogError)}
+          notice={t(deliveryNotice)}
           onRetry={() => fetchProducts({ fresh: true })}
           onAddToCart={handleAddToCart}
           onBuyNow={handleBuyNow}

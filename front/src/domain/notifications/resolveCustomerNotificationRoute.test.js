@@ -19,3 +19,9 @@ describe("customer notification routing", () => {
     expect(resolveCustomerNotificationRoute({ route: "/customer/service-requests", targetId: "request-1" })).toBe("/services?requestId=request-1");
   });
 });
+
+it("uses the alert record instead of a legacy settings route and keeps general alerts in the inbox", () => {
+  expect(resolveCustomerNotificationRoute({ route: "/customer/settings", targetType: "service_request", targetId: "request-5" }))
+    .toBe("/services?requestId=request-5");
+  expect(resolveCustomerNotificationRoute({ type: "system", title: "General notice" })).toBe("");
+});

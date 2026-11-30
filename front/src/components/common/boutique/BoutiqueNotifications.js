@@ -18,6 +18,7 @@ export default function BoutiqueNotifications({
   onClose,
   notifications = [],
   onNotificationClick,
+  getNotificationRoute,
   onMarkAllAsRead,
   folder = "active",
   onChangeFolder,
@@ -166,6 +167,7 @@ export default function BoutiqueNotifications({
                     <span className="bq-notif-dot" aria-hidden="true" />
                   </span>
                   <span className="bq-notif-msg">{notif.message}</span>
+                  {getNotificationRoute?.(notif) && <span className="bq-notif-action">{t("Open related page")}</span>}
                 </button>
                 <div className="bq-notif-meta">
                   <span className="bq-notif-time">{notif.time}</span>
@@ -249,9 +251,10 @@ export default function BoutiqueNotifications({
         .bq-notif-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
         .bq-notif-title { font-size: max(var(--app-type-caption), 15px); line-height: 1.4; font-weight: 700; }
         .bq-notif-msg {
-            display: block; margin-block-start: 3px;
+            display: block; margin-block-start: 3px; white-space: pre-wrap;
             color: ${BQ_COLORS.inkMuted}; font-size: max(var(--app-type-caption), 14px); line-height: 1.5;
         }
+        .bq-notif-action { display: inline-block; margin-top: 6px; color: ${BQ_COLORS.accent}; font-size: 13px; font-weight: 700; }
         .bq-notif-meta {
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;
             margin-block-start: 8px;

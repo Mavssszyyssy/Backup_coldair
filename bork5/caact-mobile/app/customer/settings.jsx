@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Keyboard, Text, TouchableOpacity, View } from "react-native";
 
@@ -107,6 +107,8 @@ function validateAddressForm(form) {
 
 export default function CustomerSettingsScreen() {
   const router = useRouter();
+  const { addAddress } = useLocalSearchParams();
+  const openedFromCheckout = useRef(false);
   const { language, t, updateLanguage } = useInterfaceLanguage();
   const [savingLanguage, setSavingLanguage] = useState(false);
   const {
@@ -255,6 +257,15 @@ export default function CustomerSettingsScreen() {
       });
     }
   };
+  useEffect(() => {
+    if (addAddress !== "1") openedFromCheckout.current = false;
+    if (addAddress === "1" && current && !openedFromCheckout.current) {
+      openedFromCheckout.current = true;
+      router.setParams({ addAddress: "" });
+      void openAddressEditor();
+    }
+  }, [addAddress, current, openAddressEditor, router]);
+
   const closeEditor = useCallback(() => {
     Keyboard.dismiss();
     addressEditorRequest.current += 1;

@@ -22,6 +22,7 @@ import {
   validateConfirmPassword,
   validateAccountPassword,
   validatePasswordStrength,
+  getWeakPasswordAdvice,
 } from "../../../../utils/authValidation";
 
 const SHARED_DEMO_EMAIL = "lanlords2025@gmail.com";
@@ -85,7 +86,7 @@ export default function RecoverPasswordScreen() {
       nextErrors.newPassword = passwordError;
     } else if ((validatePasswordStrength(newPassword).score ?? 0) < 65) {
       nextErrors.newPassword =
-        "Password is too weak. Choose a stronger password.";
+        getWeakPasswordAdvice(newPassword);
     }
     const confirmErr = validateConfirmPassword(newPassword, confirmPassword);
     if (confirmErr) nextErrors.confirmPassword = confirmErr;

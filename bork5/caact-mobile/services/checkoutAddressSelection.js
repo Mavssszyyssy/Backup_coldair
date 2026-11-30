@@ -1,32 +1,10 @@
-const getProfileAddress = (user = {}) => {
-  const billing = user?.billingAddress || user?.billing_address || {};
-  const location = user?.location?.address || {};
-  const street = [
-    user?.apartment_unit || user?.apartmentUnit,
-    user?.property_block_lot || user?.propertyBlockLot,
-    user?.thoroughfare,
-  ].filter(Boolean).join(", ") || billing.street || location.street || user?.address || "";
-
-  return {
-    name: user?.name || [user?.name_first, user?.name_last].filter(Boolean).join(" "),
-    phone: user?.phone || "",
-    street,
-    barangay: user?.submunicipality || billing.barangay || location.barangay || "",
-    city: user?.municipality || billing.city || location.city || "",
-    province: billing.province || location.province || "",
-    region: billing.region || location.region || "",
-    postalCode: location.postalCode || billing.postalCode || "",
-    isDefault: true,
-  };
+export const getSavedDeliveryAddress = (user = {}, selectedAddressId = "") => {
+  const addresses = Array.isArray(user?.addresses) ? user.addresses : [];
+  const selected = selectedAddressId
+    ? addresses.find((item) => String(item.id || item._id) === String(selectedAddressId))
+    : null;
+  return selected || addresses.find((item) => item.isDefault) || addresses[0] || null;
 };
-
-export const getAddressForOrder = (user = {}, selectedAddressId = "") =>
-  (selectedAddressId
-    ? user?.addresses?.find((item) => String(item.id || item._id) === String(selectedAddressId))
-    : null) ||
-  user?.addresses?.find((item) => item?.isDefault) ||
-  user?.addresses?.[0] ||
-  getProfileAddress(user);
 
 export const checkoutFingerprint = ({ cartItems = [], address = {}, paymentMethod = "", customerId = "", branch = "" }) =>
   JSON.stringify({

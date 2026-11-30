@@ -13,6 +13,7 @@ export default function ShopCatalogue({
   products,
   loading = false,
   error = "",
+  notice = "",
   onRetry,
   onAddToCart,
   onBuyNow,
@@ -89,6 +90,7 @@ export default function ShopCatalogue({
           />
         </BoutiqueBox>
 
+        {notice ? <BoutiqueText role="status" color={BQ_COLORS.inkMuted} margin="0 0 16px">{notice}</BoutiqueText> : null}
         {loading ? (
           <LoadingSkeleton label={t("Loading the latest available AC units...")} variant="cards" />
         ) : products.length === 0 ? (
@@ -107,6 +109,12 @@ export default function ShopCatalogue({
               <button type="button" className="bq-catalogue-retry" onClick={onRetry}>{t("Try again")}</button>
             ) : null}
           </BoutiqueBox>
+        ) : sortBy === "name_asc" ? (
+          <BoutiqueGrid className="bq-grid">
+            {products.map((product, index) => (
+              <ProductCard key={product.id} product={product} priority={index === 0} eager={index < 3} onAddToCart={onAddToCart} onBuyNow={onBuyNow} onClick={onProductClick} />
+            ))}
+          </BoutiqueGrid>
         ) : (
           <BoutiqueBox>
             {availableProducts.length > 0 ? (

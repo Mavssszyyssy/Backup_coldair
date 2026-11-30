@@ -69,7 +69,7 @@ export default function NotificationsInbox({ t, Button, technician = false }) {
     if (opening.current || updating.current) return;
     opening.current = true;
     try {
-      if (!archived) {
+      if (!archived && item.unread) {
         await markNotificationRead(item.id);
         setNotifications((items) => items.map((entry) => entry.id === item.id ? { ...entry, read: true, unread: false } : entry));
       }

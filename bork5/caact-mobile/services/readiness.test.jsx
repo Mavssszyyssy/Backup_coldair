@@ -265,8 +265,6 @@ describe("mobile customer readiness rules", () => {
       path.join(__dirname, "..", "app", "technician", "task", "[id]", "amp-registration.jsx"),
       "utf8",
     );
-    const notificationSource = fs.readFileSync(path.join(__dirname, "notificationRouteService.js"), "utf8");
-
     expect(registrationSource).toContain("Room capacity check");
     expect(registrationSource).toContain("roomSizeSqm");
     expect(registrationSource).toContain("Save room size and verify unit");
@@ -281,10 +279,12 @@ describe("mobile customer readiness rules", () => {
     );
     expect(historySource).toContain("Major-Component Policy");
     expect(historySource).toContain("compressor/motor and control board");
-    expect(notificationSource).toContain('["maintenance_due", "amp_due_soon", "amp_overdue"]');
-    expect(notificationSource).toContain("/customer/units/${encodeURIComponent(item.targetId)}");
-    expect(notificationSource).toContain("?page=amp");
-    expect(notificationSource).toContain("?page=warranty");
+    for (const category of ["maintenance_due", "amp_due_soon", "amp_overdue"]) {
+      expect(resolveNotificationRoute({ category, targetId: "unit id" }, "customer"))
+        .toBe("/customer/units/unit%20id?page=amp");
+    }
+    expect(resolveNotificationRoute({ targetType: "warranty", targetId: "unit id" }, "customer"))
+      .toBe("/customer/units/unit%20id?page=warranty");
   });
 
   test("mobile notifications translate website routes to valid app screens", () => {

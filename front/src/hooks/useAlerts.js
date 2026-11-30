@@ -152,9 +152,11 @@ export default function useAlerts(isAuthenticated, accountId, resolveRoute = res
       await updateAlerts(`/notifications/${encodeURIComponent(item.id)}/read`, markRead(item.id));
     }
     if (!session || sessionRef.current !== session) return;
-    setIsOpen(false);
     const route = resolveRoute(item);
-    if (route) navigate(route);
+    if (route) {
+      setIsOpen(false);
+      navigate(route);
+    }
   };
 
   const moveAlert = (item) => {
@@ -212,6 +214,7 @@ export default function useAlerts(isAuthenticated, accountId, resolveRoute = res
         active: { ...current.active, items: [], unreadCount: 0 },
       }), "Unable to archive alerts."),
       onNotificationClick: handleAlertClick,
+      getNotificationRoute: resolveRoute,
       onMarkAllAsRead: () => updateAlerts("/notifications/me/read-all", markRead(), "Unable to mark alerts as read."),
     },
   };

@@ -251,3 +251,9 @@ export function passwordStrengthLabel(score = 0) {
   if (normalized < 100) return "Strong";
   return "Excellent";
 }
+
+export const getWeakPasswordAdvice = (value) => {
+  const missing = getAccountPasswordRequirements(value).slice(1, 5).filter((rule) => !rule.met).map((rule) => rule.label);
+  const advice = "Choose a longer, less predictable password. Avoid common words, dates, and keyboard patterns.";
+  return missing.length ? advice + " Try adding " + missing.join(", ") + "." : advice;
+};

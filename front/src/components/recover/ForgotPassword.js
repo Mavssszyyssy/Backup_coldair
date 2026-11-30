@@ -1,6 +1,7 @@
 import { ArrowLeft, EnvelopeSimple, Info, Key, LockKey, ShieldCheck } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { validateAccountPassword } from '../../domain/passwordRules';
 import { apiRequest } from '../../config/api';
 import { useUser } from '../../context/UserContext';
 import { translateText } from '../../utils/customerI18n';
@@ -13,7 +14,6 @@ import BoutiqueStack from '../common/boutique/BoutiqueStack';
 import BoutiqueText from '../common/boutique/BoutiqueText';
 import { BQ_COLORS, BQ_SHADOWS } from '../common/boutique/BoutiqueTheme';
 
-const isStrongPassword = (value) => /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!-/:-@\[-`{-~]).{8,25}$/.test(value || '') && !/[\s\u0000-\u001f\u007f]/.test(value);
 const SHARED_DEMO_EMAIL = 'lanlords2025@gmail.com';
 
 function ForgotPassword() {
@@ -56,14 +56,15 @@ function ForgotPassword() {
         }),
       });
       setMessage(result.message || 'If the account details match, a verification code has been sent.');
+      setCode('');
       setStep('verify');
-    } catch (requestError) { setError(requestError.message || 'Unable to send a verification code.'); setErrorField('identifier'); } finally { setLoading(false); }
+    } catch (requestError) { setError(requestError.message || 'Unable to send a verification code.'); setErrorField(step === 'verify' ? '' : 'identifier'); } finally { setLoading(false); }
   };
   const resetPassword = async (event) => {
     event.preventDefault(); setError(''); setErrorField(''); setMessage('');
     if (!/^\d{6}$/.test(code.trim())) { setError('Enter the six-digit verification code.'); setErrorField('code'); return; }
-    if (password.length > 25) { setError('Password must not exceed 25 characters.'); setErrorField('password'); return; }
-    if (!isStrongPassword(password)) { setError('Use 8–25 characters with uppercase, lowercase, a number, and a symbol (such as ! @ # . _ -). No spaces.'); setErrorField('password'); return; }
+    const passwordError = validateAccountPassword(password);
+    if (passwordError) { setError(passwordError); setErrorField('password'); return; }
     if (password !== confirmPassword) { setError('New password and confirmation do not match.'); setErrorField('confirmPassword'); return; }
     setLoading(true);
     try {

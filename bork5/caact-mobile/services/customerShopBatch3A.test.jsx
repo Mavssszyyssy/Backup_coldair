@@ -6,7 +6,7 @@ import CustomerShopScreen, { CartModal } from "../app/customer/shop";
 import CheckoutScreen from "../app/customer/checkout";
 import { apiFetch } from "../constants/config";
 import { createOrder, me } from "./api";
-import { fetchShopProducts, getShopDeliveryAddress, paginateProducts, partitionProductsByAvailability } from "./ecommerceService";
+import { fetchShopProducts, filterAndSortProducts, getShopDeliveryAddress, paginateProducts, partitionProductsByAvailability, planCustomerReorder } from "./ecommerceService";
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -182,7 +182,7 @@ function mockBuyNowCatalogue() {
 test("Buy Now from the mobile catalogue opens a separate checkout for the selected product", async () => {
   mockBuyNowCatalogue();
   await renderCustomerScreen(<CustomerShopScreen />);
-  await fireEvent.press(await screen.findByText("Buy Now"));
+  await fireEvent.press(await screen.findByRole("button", { name: "Buy Now" }));
   await waitFor(() => expect(mockPush).toHaveBeenCalledWith({
     pathname: "/customer/checkout",
     params: expect.objectContaining({ buyNowProductId: "item-2" }),
@@ -212,4 +212,32 @@ test("mobile Buy Now submits only the selected product even when it is already i
   expect(mockReplaceCart).not.toHaveBeenCalled();
   expect(mockUpdateQuantity).not.toHaveBeenCalled();
   expect(mockRemove).not.toHaveBeenCalled();
+});
+
+test("A to Z follows the card title and keeps out-of-stock items in alphabetical order", () => {
+  const products = [
+    { id: "z", brand: "A Brand", name: "A Brand Zulu", inStock: true },
+    { id: "a", brand: "Z Brand", name: "Z Brand Alpha", inStock: false },
+  ];
+  const sorted = filterAndSortProducts(products, { sortBy: "name_asc" });
+  expect(paginateProducts(sorted, 1, 1).items[0].id).toBe("a");
+});
+
+test("reorder uses current catalogue prices and refuses quantities beyond branch stock", () => {
+  const products = [{ id: "a", sku: "SKU-A", stock: 3, price: 24000 }, { id: "b", stock: 0 }];
+  const result = planCustomerReorder([
+    { productId: "old-a", model: "SKU-A", quantity: 2, price: 23000 },
+    { productId: "b", name: "Unavailable AC", quantity: 1 },
+  ], products, [{ id: "a", quantity: 1 }]);
+  expect(result.additions).toEqual([{ product: products[0], quantity: 2 }]);
+  expect(result.unavailable).toEqual(["Unavailable AC"]);
+});
+
+test("after deleting the saved address, checkout opens the address form instead of using billing details", async () => {
+  mockCurrent = { id: "customer", addresses: [], billingAddress: { province: "Cavite", city: "Bacoor" } };
+  mockCart = [mockInitialCart[0]];
+  await renderCustomerScreen(<CheckoutScreen />);
+  await fireEvent.press(screen.getByRole("button", { name: "Choose a serviceable delivery address" }));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/customer/settings", params: { addAddress: "1" } });
+  expect(createOrder).not.toHaveBeenCalled();
 });

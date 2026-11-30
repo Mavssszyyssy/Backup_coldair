@@ -8,6 +8,8 @@ import BoutiqueStack from "../common/boutique/BoutiqueStack";
 import BoutiqueText from "../common/boutique/BoutiqueText";
 import { BQ_COLORS } from "../common/boutique/BoutiqueTheme";
 
+import { validateAccountPassword } from "../../domain/passwordRules";
+
 export default function AccountSecurityManagement({ user, onChangePassword }) {
   const t = (value) => translateText(value, user?.preferences?.language);
   const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
@@ -25,6 +27,11 @@ export default function AccountSecurityManagement({ user, onChangePassword }) {
     event.preventDefault();
     if (!passwords.current || !passwords.next || !passwords.confirm) {
       setMessage({ type: "error", text: t("Complete all password fields.") });
+      return;
+    }
+    const passwordError = validateAccountPassword(passwords.next);
+    if (passwordError) {
+      setMessage({ type: "error", text: t(passwordError) });
       return;
     }
     if (passwords.next !== passwords.confirm) {

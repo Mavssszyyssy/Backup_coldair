@@ -36,6 +36,7 @@ export default function RegisterEmailStep({
   const [otpError, setOtpError] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [otpResent, setOtpResent] = useState(false);
   const channel = "email";
 
   const verified = Boolean(formData.emailVerified);
@@ -45,6 +46,7 @@ export default function RegisterEmailStep({
 
   const resetOtp = () => {
     setOtpSent(false);
+    setOtpResent(false);
     setOtpCode("");
     setOtpError("");
   };
@@ -81,10 +83,13 @@ export default function RegisterEmailStep({
           phone: "",
         }),
       });
+      setOtpResent(otpSent);
       setOtpSent(true);
       setOtpCode("");
     } catch (error) {
-      setDestinationError(error?.message || "Unable to send the verification code.");
+      const message = error?.message || "Unable to send the verification code.";
+      if (otpSent) setOtpError(message);
+      else setDestinationError(message);
     } finally {
       setLoading(false);
     }
@@ -139,7 +144,8 @@ export default function RegisterEmailStep({
       {otpSent && !verified ? (
         <BoutiqueStack gap={20} padding={24} background="#f8fafc" style={{ borderRadius: 20, border: "1px solid #e2e8f0" }}>
           <BoutiqueText variant="caption" color={BQ_COLORS.inkMuted}>{t("Enter the 6-digit code sent to")} <strong>{destination}</strong>.</BoutiqueText>
-          <BoutiqueInput label={t("Verification Code")} icon={ShieldCheck} placeholder="000000" maxLength="6" value={otpCode} onChange={(event) => { setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6)); setOtpError(""); }} status={otpError ? "error" : null} errorMessage={t(otpError)} style={{ letterSpacing: "0.5em", textAlign: "center", fontWeight: 800, fontSize: 18, fontFamily: "monospace" }} />
+          {otpResent && <BoutiqueText role="status">{t("A new verification code was sent. Check the latest email.")}</BoutiqueText>}
+          <BoutiqueInput autoComplete="one-time-code" inputMode="numeric" label={t("Verification Code")} icon={ShieldCheck} placeholder="000000" maxLength="6" value={otpCode} onChange={(event) => { setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6)); setOtpError(""); }} status={otpError ? "error" : null} errorMessage={t(otpError)} style={{ letterSpacing: "0.5em", textAlign: "center", fontWeight: 800, fontSize: 18, fontFamily: "monospace" }} />
           <BoutiqueBox direction="row" justify="center" gap={16}><button type="button" className="bq-otp-reset" onClick={resetOtp}>{t("Change email")}</button><button type="button" className="bq-otp-reset" onClick={sendCode} disabled={loading}>{t("Resend code")}</button></BoutiqueBox>
         </BoutiqueStack>
       ) : null}

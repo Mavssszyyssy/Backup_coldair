@@ -23,8 +23,13 @@ const toSearchParams = (address = {}) => {
 export const resolveConfiguredBranch = async (address = {}, options) => {
   const query = toSearchParams(address);
   if (!query) return "";
-  const result = await apiRequest(`/branches/resolve?${query}`, options);
-  return result?.serviceable ? String(result.branch || "") : "";
+  try {
+    const result = await apiRequest(`/branches/resolve?${query}`, options);
+    return result?.serviceable ? String(result.branch || "") : "";
+  } catch (error) {
+    if (error?.status === 422) return "";
+    throw error;
+  }
 };
 
 // Kept as a safe, no-assignment fallback for older callers. Checkout and shop

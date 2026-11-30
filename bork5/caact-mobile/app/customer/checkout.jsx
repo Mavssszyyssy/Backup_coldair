@@ -27,8 +27,10 @@ import { validatePhone } from "../../utils/authValidation";
 import { validatePostalCodeForAddress } from "../../services/postalCodeValidation";
 import { formatCartModel } from "../../services/cartDisplayService";
 import { subscribeBackendRecovery } from "../../services/backendConnectionState";
-import { checkoutFingerprint, getAddressForOrder, validateBranchCart } from "../../services/checkoutAddressSelection";
+import { checkoutFingerprint, getSavedDeliveryAddress, validateBranchCart } from "../../services/checkoutAddressSelection";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
+
+const EMPTY_ADDRESS = {};
 
 const DELIVERY_FEE_BY_BRANCH = {
   Bulacan: 380,
@@ -123,6 +125,8 @@ function Checkout({ addressId, buyNowProductId }) {
   const [inventoryBranch, setInventoryBranch] = useState("");
   const [selectedAddressId, setSelectedAddressId] = useState(String(Array.isArray(addressId) ? addressId[0] || "" : addressId || ""));
   const [showAddressChoices, setShowAddressChoices] = useState(false);
+  const [checkingBranch, setCheckingBranch] = useState(false);
+  const checkoutScrollRef = useRef(null);
   const [branchStockById, setBranchStockById] = useState({});
   const [stockIssues, setStockIssues] = useState([]);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
@@ -131,8 +135,20 @@ function Checkout({ addressId, buyNowProductId }) {
   const submissionInFlightRef = useRef(false);
   const stockRefreshRef = useRef(0);
   const savedAddresses = useMemo(() => Array.isArray(current?.addresses) ? current.addresses : [], [current?.addresses]);
-  const address = useMemo(() => getAddressForOrder(current, selectedAddressId), [current, selectedAddressId]);
+  const openAddressChooser = () => {
+    if (!savedAddresses.length) {
+      router.push({ pathname: "/customer/settings", params: { addAddress: "1" } });
+      return;
+    }
+    setShowAddressChoices(true);
+    checkoutScrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+  const address = useMemo(() => getSavedDeliveryAddress(current, selectedAddressId) || EMPTY_ADDRESS, [current, selectedAddressId]);
+  useEffect(() => {
+    if (current && selectedAddressId && String(address.id || address._id || "") !== selectedAddressId) setSelectedAddressId("");
+  }, [current, selectedAddressId, address]);
   const addressIssue = useMemo(() => {
+    if (address === EMPTY_ADDRESS) return "Please add a delivery address to continue.";
     const missingField = ["region", "province", "city", "barangay", "street"]
       .some((field) => !String(address?.[field] || "").trim());
     if (missingField) return "Complete the region, province, city, barangay, and street address.";
@@ -168,9 +184,13 @@ function Checkout({ addressId, buyNowProductId }) {
     setInventoryBranch("");
     setBranchStockById({});
     setStockIssues([]);
-    resolveConfiguredInventoryBranch(address)
-      .then((branch) => { if (active) setInventoryBranch(branch); })
-      .catch(() => { if (active) setInventoryBranch(""); });
+    setCheckingBranch(address !== EMPTY_ADDRESS);
+    if (address !== EMPTY_ADDRESS) {
+      resolveConfiguredInventoryBranch(address)
+        .then((branch) => { if (active) setInventoryBranch(branch); })
+        .catch(() => { if (active) setInventoryBranch(""); })
+        .finally(() => { if (active) setCheckingBranch(false); });
+    }
     return () => { active = false; };
   }, [address, connectionRecoveryRevision]);
 
@@ -275,7 +295,7 @@ function Checkout({ addressId, buyNowProductId }) {
       setCheckoutMessage("");
       return Alert.alert(t("Address changed"), t("That saved address is no longer available. Select another delivery address for this order."));
     }
-    const checkoutAddress = getAddressForOrder(checkoutUser, selectedAddressId);
+    const checkoutAddress = getSavedDeliveryAddress(checkoutUser, selectedAddressId) || EMPTY_ADDRESS;
     const missingAddressField = ["region", "province", "city", "barangay", "street"]
       .some((field) => !String(checkoutAddress?.[field] || "").trim());
     const phoneError = checkoutAddress?.phone ? validatePhone(checkoutAddress.phone) : "Phone number is required.";
@@ -415,7 +435,7 @@ function Checkout({ addressId, buyNowProductId }) {
   return (
     <>
       <BoutiqueHeader title={t("Checkout")} subtitle={t("Review and place your order")} onBack={() => { if (!submissionInFlightRef.current) router.back(); }} />
-      <BoutiqueScreen>
+      <BoutiqueScreen scrollRef={checkoutScrollRef}>
         {isBuyNow && buyNowError ? (
           <BoutiqueCard style={{ gap: BQ_SPACING.md }}>
             <BoutiqueText accessibilityRole="alert">{t(buyNowError)}</BoutiqueText>
@@ -434,7 +454,7 @@ function Checkout({ addressId, buyNowProductId }) {
             <BoutiqueCard style={{ gap: BQ_SPACING.sm }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: BQ_SPACING.sm }}>
                 <BoutiqueText variant="h3">{t("Delivery address")}</BoutiqueText>
-                <BoutiqueButton title={showAddressChoices ? t("Done") : t("Change")} size="sm" variant="outline" disabled={submitting} onPress={() => setShowAddressChoices((value) => !value)} />
+                <BoutiqueButton title={showAddressChoices ? t("Done") : t(savedAddresses.length ? "Change" : "Add delivery address")} size="sm" variant="outline" disabled={submitting} onPress={showAddressChoices ? () => setShowAddressChoices(false) : openAddressChooser} />
               </View>
               {showAddressChoices ? (
                 <View style={{ gap: BQ_SPACING.xs }}>
@@ -460,7 +480,7 @@ function Checkout({ addressId, buyNowProductId }) {
                 </View>
               ) : null}
               <BoutiqueText color={BQ_COLORS.inkMuted}>
-                {[address.street, address.barangay, address.city, address.province, address.postalCode].filter(Boolean).join(", ") || current?.address || t("No saved address")}
+                {[address.street, address.barangay, address.city, address.province, address.postalCode].filter(Boolean).join(", ") || t("No saved address")}
               </BoutiqueText>
               <BoutiqueText variant="caption" color={addressIssue || !inventoryBranch ? BQ_COLORS.danger : BQ_COLORS.success}>
                 {addressIssue
@@ -555,7 +575,15 @@ function Checkout({ addressId, buyNowProductId }) {
 
             <BoutiqueCard style={{ gap: BQ_SPACING.sm }}>
               {checkoutMessage ? <BoutiqueText align="center" color={BQ_COLORS.inkMuted}>{t(checkoutMessage)}</BoutiqueText> : null}
-              <BoutiqueButton title={submitting ? (paymentMethod === "cod" ? t("Submitting order...") : t("Connecting...")) : paymentMethod === "cod" ? t("Place order") : t("Continue to payment")} disabled={submitting || Boolean(addressIssue) || !inventoryBranch || stockIssues.length > 0} fullWidth onPress={() => void submitOrder()} />
+              {addressIssue || !inventoryBranch ? (
+                <BoutiqueButton
+                  title={t(checkingBranch ? "Checking delivery branch…" : "Choose a serviceable delivery address")}
+                  disabled={submitting || checkingBranch}
+                  fullWidth onPress={openAddressChooser}
+                />
+              ) : (
+                <BoutiqueButton title={submitting ? (paymentMethod === "cod" ? t("Submitting order...") : t("Connecting...")) : paymentMethod === "cod" ? t("Place order") : t("Continue to payment")} disabled={submitting || stockIssues.length > 0} fullWidth onPress={() => void submitOrder()} />
+              )}
             </BoutiqueCard>
           </>
         )}

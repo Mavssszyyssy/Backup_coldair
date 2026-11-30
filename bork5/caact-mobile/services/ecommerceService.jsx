@@ -114,7 +114,7 @@ export const buildBrands = (products) => [{ value: "all", label: "All brands" },
 export const filterAndSortProducts = (products, { selectedCategory = "all", selectedBrand = "all", searchTerm = "", sortBy = "default" } = {}) => {
   const query = String(searchTerm).trim().toLowerCase();
   const filtered = products.filter((product) => (selectedCategory === "all" || product.category === selectedCategory) && (selectedBrand === "all" || product.brand === selectedBrand) && (!query || [product.name, product.brand, product.model, product.sku].join(" ").toLowerCase().includes(query)));
-  return [...filtered].sort((a, b) => ({ price_asc: a.price - b.price, price_desc: b.price - a.price, hp_asc: String(a.specs).localeCompare(String(b.specs)), hp_desc: String(b.specs).localeCompare(String(a.specs)), name_asc: a.name.localeCompare(b.name) }[sortBy] || 0));
+  return [...filtered].sort((a, b) => ({ price_asc: a.price - b.price, price_desc: b.price - a.price, hp_asc: String(a.specs).localeCompare(String(b.specs)), hp_desc: String(b.specs).localeCompare(String(a.specs)), name_asc: compareCatalogNames(a, b) }[sortBy] || 0));
 };
 export const partitionProductsByAvailability = (products = []) => ({
   available: products.filter((product) => product.inStock),
@@ -147,13 +147,7 @@ export async function resolveConfiguredInventoryBranch(address = {}, options = {
   return body?.serviceable ? String(body.branch || "") : "";
 }
 
-export function getShopDeliveryAddress(user = {}, selectedAddressId = "") {
-  const addresses = Array.isArray(user?.addresses) ? user.addresses : [];
-  const selected = selectedAddressId
-    ? addresses.find((entry) => String(entry.id || entry._id) === String(selectedAddressId))
-    : null;
-  return selected || addresses.find((entry) => entry.isDefault) || addresses[0] || null;
-}
+export { getSavedDeliveryAddress as getShopDeliveryAddress } from "./checkoutAddressSelection";
 
 export async function fetchShopProducts(branch = "", { reuseRecent = false, onCached } = {}) {
   const query = branch ? `?branch=${encodeURIComponent(branch)}` : "";
@@ -170,3 +164,46 @@ async function loadShopProducts(query) {
   const body = await response.json();
   return (body.products || body.data || []).map(normalizeProduct).filter((product) => product.id);
 }
+
+export const getCatalogDisplayName = ({ name = "", brand = "" } = {}) => {
+  const title = String(name).trim();
+  const prefix = String(brand).trim();
+  const withoutBrand = prefix && title.toLowerCase().startsWith(prefix.toLowerCase())
+    ? title.slice(prefix.length).trim()
+    : title;
+  return withoutBrand || title;
+};
+
+const catalogNameCollator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+export const compareCatalogNames = (a, b) =>
+  catalogNameCollator.compare(getCatalogDisplayName(a), getCatalogDisplayName(b));
+
+export const planCustomerReorder = (items, catalogue, cart = []) => {
+  const queued = new Map();
+  const unavailable = [];
+  const existingQuantities = new Map(cart.map((item) => [String(item.id), Number(item.quantity || 0)]));
+  for (const item of items) {
+    const product = matchReorderProduct(item, catalogue);
+    const quantity = Number(item.quantity);
+    const id = String(product?.id || "");
+    const requested = (existingQuantities.get(id) || 0) + (queued.get(id)?.quantity || 0) + quantity;
+    const stock = Number(product?.stock || 0);
+    if (!id || !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger(stock) || requested > stock) {
+      unavailable.push(item.name || "AC unit");
+      continue;
+    }
+    queued.set(id, { product, quantity: (queued.get(id)?.quantity || 0) + quantity });
+  }
+  return { additions: [...queued.values()], unavailable };
+};
+
+const matchReorderProduct = (item, catalogue) => {
+  const productId = String(item.productId || item.product_id || item.id || "");
+  const exactProduct = catalogue.find((product) => String(product.id) === productId);
+  if (exactProduct) return exactProduct;
+  const sku = String(item.sku || item.productSku || item.model || "").trim().toLowerCase();
+  if (!sku) return null;
+  const matches = catalogue.filter((product) =>
+    String(product.sku || product.model || "").trim().toLowerCase() === sku);
+  return matches.length === 1 ? matches[0] : null;
+};

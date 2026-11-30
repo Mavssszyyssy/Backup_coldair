@@ -1,7 +1,4 @@
-import {
-  MIN_REGISTRATION_PASSWORD_SCORE,
-  calculatePasswordStrength,
-} from "../passwordStrength";
+import { validateRegistrationPassword } from "../passwordStrength";
 import { isValidEmailFormat } from "../emailPolicy";
 import { validatePersonName } from "../personNameValidation";
 
@@ -54,20 +51,8 @@ export function validateRegistrationProfile(
     }
   }
 
-  // Password Constraint: Min 8, Max 25 + zxcvbn "Good" (log10 score >= 65)
-  if (!formData.password) {
-    errors.password = "Password is required";
-  } else if (formData.password.length < 8) {
-    errors.password = "Password must be at least 8 characters";
-  } else if (formData.password.length > 25) {
-    errors.password = "Password must not exceed 25 characters";
-  } else {
-    const score = calculatePasswordStrength(formData.password);
-    if (score < MIN_REGISTRATION_PASSWORD_SCORE) {
-      errors.password =
-        "Password is not strong enough. Aim for 'Strong' strength.";
-    }
-  }
+  const passwordError = validateRegistrationPassword(formData.password);
+  if (passwordError) errors.password = passwordError;
 
   if (!formData.confirmPassword) {
     errors.confirmPassword = "Please confirm your password";
@@ -139,20 +124,8 @@ export function validateProfileAndSecurityStep(formData) {
     }
   }
 
-  // Password Constraint: Min 8, Max 25 + zxcvbn "Good" (log10 score >= 65)
-  if (!formData.password) {
-    errors.password = "Password is required";
-  } else if (formData.password.length < 8) {
-    errors.password = "Password must be at least 8 characters";
-  } else if (formData.password.length > 25) {
-    errors.password = "Password must not exceed 25 characters";
-  } else {
-    const score = calculatePasswordStrength(formData.password);
-    if (score < MIN_REGISTRATION_PASSWORD_SCORE) {
-      errors.password =
-        "Password is not strong enough. Aim for 'Strong' strength.";
-    }
-  }
+  const passwordError = validateRegistrationPassword(formData.password);
+  if (passwordError) errors.password = passwordError;
 
   if (!formData.confirmPassword) {
     errors.confirmPassword = "Please confirm your password";

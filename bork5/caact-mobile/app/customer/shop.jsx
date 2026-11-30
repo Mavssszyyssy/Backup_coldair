@@ -1,6 +1,6 @@
 import LoadingSkeleton from "../../components/ui/LoadingSkeleton";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { startLiveRefresh } from "../../services/liveRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -33,6 +33,7 @@ import {
   fetchShopProducts,
   filterAndSortProducts,
   getShopDeliveryAddress,
+  getCatalogDisplayName,
   partitionProductsByAvailability,
   formatPeso,
   mergeProducts,
@@ -96,9 +97,7 @@ function ProductImage({ product, size = 136 }) {
 
 function ProductCard({ product, onPress, onAddToCart, onBuyNow }) {
   const { t } = useInterfaceLanguage();
-  const displayName = product.name.toLowerCase().startsWith(product.brand.toLowerCase())
-    ? product.name.slice(product.brand.length).trim()
-    : product.name;
+  const displayName = getCatalogDisplayName(product);
 
   return (
     <BoutiqueCard onPress={onPress} padding={0} style={{ marginBottom: BQ_SPACING.md }}>
@@ -363,6 +362,7 @@ function ProductModal({ product, visible, onClose, onAddToCart, onBuyNow }) {
 
 export default function CustomerShopScreen() {
   const router = useRouter();
+  const { openCart } = useLocalSearchParams();
   const { language, t } = useInterfaceLanguage();
   const { current, token } = useUserContext();
   const { cart, addToCart, cartCount } = useCart();
@@ -370,6 +370,9 @@ export default function CustomerShopScreen() {
   const [inventoryBranch, setInventoryBranch] = useState("");
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
+  const [showingOverallStock, setShowingOverallStock] = useState(false);
+  const [catalogRetry, setCatalogRetry] = useState(0);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -380,6 +383,15 @@ export default function CustomerShopScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const addInFlightRef = useRef(false);
+  useEffect(() => {
+    if (openCart !== "1") return;
+    setSearchTerm("");
+    setSelectedCategory("all");
+    setSelectedBrand("all");
+    setPage(1);
+    setCartOpen(true);
+    router.setParams({ openCart: "" });
+  }, [openCart, router]);
   const lastStockAlertRef = useRef({ message: "", at: 0 });
 
   useEffect(() => {
@@ -396,7 +408,7 @@ export default function CustomerShopScreen() {
         const version = ++branchVersion;
         const showProducts = (products) => {
           if (!active || version !== branchVersion) return;
-          setBackendProducts(products); setInventoryBranch(branch); setLoading(false);
+          setBackendProducts(products); setInventoryBranch(branch); setCatalogError(false); setLoading(false);
         };
         showProducts(await fetchShopProducts(branch, { reuseRecent: true, onCached: showProducts }));
       };
@@ -407,10 +419,13 @@ export default function CustomerShopScreen() {
           const branch = address ? await resolveConfiguredInventoryBranch(address, {
             display: true,
             onCached: (cachedBranch) => { if (active) void loadBranch(cachedBranch).catch(() => {}); },
-          }) : "";
-          await loadBranch(branch);
+          }).catch(() => "") : "";
+          if (active) {
+            setShowingOverallStock(Boolean(address && !branch));
+            await loadBranch(branch);
+          }
         } catch (_error) {
-          // Preserve the last confirmed catalogue while connectivity recovers.
+          if (active) setCatalogError(true);
         } finally {
           if (active) setLoading(false);
         }
@@ -420,9 +435,11 @@ export default function CustomerShopScreen() {
         active = false;
         stop();
       };
-    }, [current, selectedAddressId]),
+    }, [current, selectedAddressId, catalogRetry]),
   );
 
+  const activeAddress = getShopDeliveryAddress(current, selectedAddressId);
+  const activeAddressId = String(activeAddress?.id || activeAddress?._id || "");
   const products = useMemo(() => mergeProducts(fallbackProducts, backendProducts), [backendProducts]);
   const categories = useMemo(() => buildCategories(products).map((entry) => ({ ...entry, label: t(entry.label) })), [products, t]);
   const brands = useMemo(() => buildBrands(products).map((entry) => entry.value === "all" ? { ...entry, label: t(entry.label) } : entry), [products, t]);
@@ -436,8 +453,8 @@ export default function CustomerShopScreen() {
     [filteredProducts],
   );
   const pageResult = useMemo(
-    () => paginateProducts([...availableProducts, ...unavailableProducts], page),
-    [availableProducts, unavailableProducts, page],
+    () => paginateProducts(sortBy === "name_asc" ? filteredProducts : [...availableProducts, ...unavailableProducts], page),
+    [availableProducts, unavailableProducts, filteredProducts, page, sortBy],
   );
   const visibleProducts = useMemo(() => partitionProductsByAvailability(pageResult.items), [pageResult.items]);
 
@@ -461,9 +478,18 @@ export default function CustomerShopScreen() {
         : "Unable to confirm your account. Please try again before adding to cart."));
       const user = session.user;
       const address = getShopDeliveryAddress(user, selectedAddressId);
-      if (!address) throw new Error(t("Please add a delivery address to continue."));
-      const branch = await resolveConfiguredInventoryBranch(address);
-      if (!branch) throw new Error(t("Your saved delivery address is outside our service areas. Choose a different address in Account first."));
+      const branch = address ? await resolveConfiguredInventoryBranch(address) : "";
+      if (!branch) {
+        Alert.alert(t("Delivery address needed"), t(address
+          ? "Your saved delivery address is outside our service areas. Choose a different address in Account first."
+          : "Please add a delivery address to continue."), [
+          { text: t("Cancel"), style: "cancel" },
+          { text: t("Manage saved addresses"), onPress: () => router.push(address
+            ? "/customer/settings"
+            : { pathname: "/customer/settings", params: { addAddress: "1" } }) },
+        ]);
+        return false;
+      }
       const latest = await fetchShopProducts(branch);
       const currentProduct = latest.find((entry) => String(entry.id) === String(product.id));
       const available = Number(currentProduct?.stock || 0);
@@ -473,7 +499,7 @@ export default function CustomerShopScreen() {
         : (language === "Filipino" ? `Ang sangay ng ${branch} ay may ${available} available na unit lamang.` : `The ${branch} branch has only ${available} unit(s) available.`));
       lastStockAlertRef.current = { message: "", at: 0 };
       if (buyNow) {
-        router.push({ pathname: "/customer/checkout", params: { addressId: selectedAddressId, buyNowProductId: String(currentProduct.id) } });
+        router.push({ pathname: "/customer/checkout", params: { addressId: String(address.id || address._id || ""), buyNowProductId: String(currentProduct.id) } });
       } else {
         addToCart({ ...currentProduct, fulfillmentBranch: branch }, 1);
         setCartNotice({ id: Date.now(), name: product.name || "AC unit" });
@@ -542,7 +568,7 @@ export default function CustomerShopScreen() {
                 value: String(entry.id || entry._id),
                 label: entry.label || entry.name || `${t("Address")} ${index + 1}`,
               }))}
-              value={selectedAddressId || String((current.addresses.find((entry) => entry.isDefault) || current.addresses[0]).id || (current.addresses.find((entry) => entry.isDefault) || current.addresses[0])._id)}
+              value={activeAddressId}
               onChange={setSelectedAddressId}
             />
           </BoutiqueCard>
@@ -602,8 +628,16 @@ export default function CustomerShopScreen() {
           </BoutiqueText>
         </View>
 
+        {showingOverallStock && (
+          <BoutiqueText color={BQ_COLORS.inkMuted}>{t("Local stock could not be confirmed. Showing stock across all branches.")}</BoutiqueText>
+        )}
         {loading && !filteredProducts.length ? (
           <LoadingSkeleton label={t("Loading the latest available AC units...")} variant="cards" />
+        ) : catalogError && !products.length ? (
+          <BoutiqueCard style={{ gap: BQ_SPACING.sm }}>
+            <BoutiqueText accessibilityRole="alert">{t("Unable to load products.")}</BoutiqueText>
+            <BoutiqueButton title={t("Try again")} onPress={() => setCatalogRetry((value) => value + 1)} />
+          </BoutiqueCard>
         ) : filteredProducts.length === 0 ? (
           <BoutiqueCard style={{ alignItems: "center", gap: BQ_SPACING.sm, paddingVertical: BQ_SPACING.xl }}>
             <Ionicons name="warning-sharp" size={44} color={BQ_COLORS.inkFaint} />
@@ -620,6 +654,12 @@ export default function CustomerShopScreen() {
               }}
             />
           </BoutiqueCard>
+        ) : sortBy === "name_asc" ? (
+          <View style={{ gap: BQ_SPACING.sm }}>
+            {pageResult.items.map((product) => (
+              <ProductCard key={product.id} product={product} onPress={() => setSelectedProduct(product)} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} />
+            ))}
+          </View>
         ) : (
           <View style={{ gap: BQ_SPACING.sm }}>
             {visibleProducts.available.length > 0 ? (
@@ -650,7 +690,7 @@ export default function CustomerShopScreen() {
         ) : null}
       </BoutiqueScreen>
 
-      <CartModal visible={cartOpen} onClose={() => setCartOpen(false)} addressId={selectedAddressId} />
+      <CartModal visible={cartOpen} onClose={() => setCartOpen(false)} addressId={activeAddressId} />
       <ProductModal
         product={selectedProduct}
         visible={Boolean(selectedProduct)}

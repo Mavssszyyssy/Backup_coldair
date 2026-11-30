@@ -18,7 +18,10 @@ import {
   BQ_SPACING,
 } from "../../components/boutique";
 import { formatCartModel } from "../../services/cartDisplayService";
-import { formatPeso } from "../../services/ecommerceService";
+import { fetchShopProducts, formatPeso, getShopDeliveryAddress, planCustomerReorder, resolveConfiguredInventoryBranch } from "../../services/ecommerceService";
+import { me } from "../../services/api";
+import { useCart } from "../../context/CartContext";
+import { useUserContext } from "../../context/UserContext";
 import { getOrderById, getOrderPage, requestOrderCancellation, retryOrderPayment } from "../../services/orderStorage";
 import { formatOrderDeliveryAddress, getOrderRecipient, getPaymentRetryState, orderPaymentMethodLabel, resolveOrderTimelineEndState } from "../../services/orderStatusService";
 import { confirmAction } from "../../utils/confirmAction";
@@ -308,6 +311,48 @@ export default function CustomerOrdersScreen() {
   const [expandedOrderId, setExpandedOrderId] = useState("");
   const [cancellingId, setCancellingId] = useState("");
   const [payingId, setPayingId] = useState("");
+  const [reorderingId, setReorderingId] = useState("");
+  const reorderPending = useRef(false);
+  const { cart, addToCart } = useCart();
+  const { token } = useUserContext();
+
+  const reorder = async (order) => {
+    if (reorderPending.current) return;
+    reorderPending.current = true;
+    setReorderingId(String(order.id));
+    try {
+      const session = await me(token);
+      if (!session?.success || !session.user) throw new Error(session?.error || t("Unable to confirm your account."));
+      const address = getShopDeliveryAddress(session.user);
+      const branch = address ? await resolveConfiguredInventoryBranch(address) : "";
+      if (!branch) {
+        Alert.alert(t("Delivery address needed"), t("Choose a serviceable delivery address before reordering."), [
+          { text: t("Cancel"), style: "cancel" },
+          { text: t("Manage saved addresses"), onPress: () => router.push(address
+            ? "/customer/settings"
+            : { pathname: "/customer/settings", params: { addAddress: "1" } }) },
+        ]);
+        return;
+      }
+      const { additions, unavailable } = planCustomerReorder(order.items, await fetchShopProducts(branch), cart);
+      if (!additions.length) {
+        Alert.alert(t("Cannot reorder"), t("These items are no longer available in the requested quantities for your delivery address."));
+        return;
+      }
+      for (const { product, quantity } of additions) addToCart({ ...product, fulfillmentBranch: branch }, quantity);
+      const openCart = () => router.push({ pathname: "/customer/shop", params: { openCart: "1" } });
+      if (unavailable.length) {
+        Alert.alert(t("Reorder"), t("Some items could not be reordered at your delivery branch.") + " " + unavailable.join(", "), [
+          { text: t("View Cart"), onPress: openCart },
+        ]);
+      } else openCart();
+    } catch (error) {
+      Alert.alert(t("Cannot reorder"), error?.message || t("Unable to reorder. Please try again."));
+    } finally {
+      reorderPending.current = false;
+      setReorderingId("");
+    }
+  };
   const paymentInFlightRef = useRef(false);
   const orderLoadGenerationRef = useRef(0);
   const filters = useMemo(() => ({ search: searchTerm, orderStatus, paymentStatus, dateRange }), [searchTerm, orderStatus, paymentStatus, dateRange]);
@@ -610,6 +655,14 @@ export default function CustomerOrdersScreen() {
                     <OrderProgressRow icon="navigate-sharp" title={t("Tracking")} subtitle={order.trackingNumber} color={BQ_COLORS.warning} />
                   ) : null}
                 </View>
+
+                {order.items.length > 0 && (
+                  <BoutiqueButton
+                    title={t(reorderingId === String(order.id) ? "Adding..." : "Reorder")}
+                    variant="outline" disabled={Boolean(reorderingId)}
+                    onPress={() => void reorder(order)}
+                  />
+                )}
 
                 {canRequestCancel ? (
                   <BoutiqueButton

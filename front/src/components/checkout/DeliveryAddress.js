@@ -13,6 +13,8 @@ function DeliveryAddress({
   onDeleteAddress,
   onSetDefaultAddress,
   isBusy,
+  sectionRef,
+  chooseAddress,
 }) {
   const { currentLanguage } = useUser();
   const t = (value) => translateText(value, currentLanguage);
@@ -36,7 +38,7 @@ function DeliveryAddress({
   };
 
   return (
-    <div className="checkout-section">
+    <div className="checkout-section" ref={sectionRef} tabIndex={-1}>
       <div className="section-header">
         <h2>{t("Delivery Address")}</h2>
         <button type="button" className="add-btn" onClick={onAddAddress}>
@@ -53,6 +55,7 @@ function DeliveryAddress({
         <>
           <div className="address-select-wrap">
             <label htmlFor="saved-address-select">{t("Saved Address")}</label>
+            {chooseAddress && <p role="status">{t("Choose a delivery address within a configured service area.")}</p>}
             <SearchableSelect
               id="saved-address-select"
               value={selectedValue}
@@ -85,7 +88,7 @@ function DeliveryAddress({
                 </p>
                 <p>{selectedAddress.street}</p>
                 <p>
-                  {selectedAddress.city}, {selectedAddress.postalCode || "N/A"}
+                  {[selectedAddress.barangay, selectedAddress.city, selectedAddress.province, selectedAddress.postalCode].filter(Boolean).join(", ")}
                 </p>
                 <p>
                   <img src={icons.phoneCall} alt="" className="inline-icon" />{" "}

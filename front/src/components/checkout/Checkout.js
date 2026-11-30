@@ -141,7 +141,21 @@ function CheckoutForm({ buyNowItem }) {
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
   const [addressBusy, setAddressBusy] = useState(false);
+  const [addressLoadError, setAddressLoadError] = useState("");
   const [addressNotice, setAddressNotice] = useState("");
+  const [chooseAddress, setChooseAddress] = useState(false);
+  const addressSectionRef = useRef(null);
+  const openAddressChooser = () => {
+    if (!addresses.length) {
+      setEditingAddress(null);
+      setShowAddressModal(true);
+      return;
+    }
+    setChooseAddress(true);
+    addressSectionRef.current?.scrollIntoView?.({ block: "center" });
+    const selector = addressSectionRef.current?.querySelector("select");
+    (selector || addressSectionRef.current)?.focus({ preventScroll: true });
+  };
   const [discountAmount] = useState(0);
   const [stockIssues, setStockIssues] = useState([]);
   const [stockCheckedAt, setStockCheckedAt] = useState("");
@@ -206,11 +220,13 @@ function CheckoutForm({ buyNowItem }) {
   const loadAddresses = useCallback(async (fresh = false) => {
     try {
       const response = await apiRequest("/users/addresses", { fresh });
+      setAddressLoadError("");
       return syncAddresses(response.addresses || []);
-    } catch (_error) {
-      return syncAddresses([]);
+    } catch (error) {
+      setAddressLoadError(error.message || t("Unable to load delivery addresses. Please try again."));
+      return null;
     }
-  }, [syncAddresses]);
+  }, [syncAddresses, t]);
 
   useEffect(() => {
     loadAddresses();
@@ -322,27 +338,21 @@ function CheckoutForm({ buyNowItem }) {
     };
   }, [refreshStock]);
 
-  const redirectToAddressForm = useCallback(() => {
-    navigate("/profile", {
-      state: {
-        focusAddressForm: true,
-        highlightAddressForm: true,
-        highlightSource: "checkout",
-      },
-    });
-  }, [navigate]);
-
   const ensureHasAddressBeforeCheckout = useCallback(async () => {
     const latestAddresses = await loadAddresses(true);
+    if (!latestAddresses) {
+      void alertDialog(t("Unable to load delivery addresses. Please try again."));
+      return null;
+    }
     const latestSelectedAddress = findBestSelectedAddress(
       latestAddresses,
       selectedAddress?.id || "",
     );
     if (latestSelectedAddress) return latestSelectedAddress;
-    alert(t("No delivery address found. Please add an address to proceed."));
-    redirectToAddressForm();
+    setEditingAddress(null);
+    setShowAddressModal(true);
     return null;
-  }, [loadAddresses, redirectToAddressForm, selectedAddress?.id, t]);
+  }, [loadAddresses, selectedAddress?.id, t]);
 
   const closeAddressModal = useCallback(() => {
     setShowAddressModal(false);
@@ -709,10 +719,13 @@ function CheckoutForm({ buyNowItem }) {
                 <button type="button" onClick={() => setAddressNotice("")} aria-label={t("Dismiss address alert")}>×</button>
               </div>
             ) : null}
+            {addressLoadError && <div role="alert">{addressLoadError} <button type="button" onClick={() => loadAddresses(true)}>{t("Try again")}</button></div>}
             <DeliveryAddress
               addresses={addresses}
               selectedAddress={selectedAddress}
-              onSelectAddress={setSelectedAddress}
+              onSelectAddress={(address) => { setSelectedAddress(address); setChooseAddress(false); }}
+              sectionRef={addressSectionRef}
+              chooseAddress={chooseAddress}
               onAddAddress={() => {
                 setEditingAddress(null);
                 setShowAddressModal(true);
@@ -750,7 +763,7 @@ function CheckoutForm({ buyNowItem }) {
                   </BoutiqueText>
                   <BoutiqueText size="13px" color={BQ_COLORS.inkMuted}>
                     {t("Chosen for your delivery address in")}{" "}
-                    <strong>{selectedAddress?.city}</strong>.
+                    <strong>{[selectedAddress?.city, selectedAddress?.province].filter(Boolean).join(", ")}</strong>.
                   </BoutiqueText>
                 </BoutiqueStack>
               </BoutiqueBox>
@@ -787,7 +800,9 @@ function CheckoutForm({ buyNowItem }) {
             stockIssues={stockIssues}
             stockCheckedAt={stockCheckedAt}
             isProcessing={isProcessingPayment}
-            deliveryUnavailable={!selectedAddress || checkingBranch || Boolean(branchError) || !assignedBranch}
+            deliveryUnavailable={!selectedAddress || Boolean(branchError) || !assignedBranch}
+            checkingDelivery={checkingBranch}
+            onChooseAddress={openAddressChooser}
           />
         </BoutiqueBox>
       </BoutiqueBox>

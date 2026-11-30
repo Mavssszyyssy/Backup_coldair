@@ -24,7 +24,8 @@ const mockCustomer = {
 };
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+  useRouter: () => ({ replace: mockReplace, push: mockPush, setParams: jest.fn() }),
+  useLocalSearchParams: () => ({}),
   useFocusEffect: (callback) => require("react").useEffect(callback, [callback]),
   usePreventRemove: (...args) => mockPreventRemove(...args),
 }));

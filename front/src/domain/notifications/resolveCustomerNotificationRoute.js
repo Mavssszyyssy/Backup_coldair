@@ -1,43 +1,41 @@
+const decode = (value = "") => {
+  try { return decodeURIComponent(value); } catch { return ""; }
+};
+
 export const resolveCustomerNotificationRoute = (notification = {}) => {
   const route = typeof notification.route === "string" ? notification.route : "";
-  const routeQuery = new URLSearchParams(route.includes("?") ? route.split("?")[1] : "");
-  const routeUnitMatch = route.match(/^\/customer\/units\/([^/?]+)/);
-  const rawTargetId = notification.targetId
-    || routeQuery.get("orderId")
-    || routeQuery.get("messageId")
-    || routeQuery.get("requestId")
-    || (routeUnitMatch ? decodeURIComponent(routeUnitMatch[1]) : "");
-  const targetId = rawTargetId ? encodeURIComponent(rawTargetId) : "";
+  const [path, query] = route.split("?");
+  const params = new URLSearchParams(query);
+  const unitPathId = decode(path.match(/^\/customer\/units\/([^/]+)$/)?.[1]);
   const targetType = String(notification.targetType || "").toLowerCase();
   const category = String(notification.category || "").toLowerCase();
   const type = String(notification.type || "").toLowerCase();
+  const title = String(notification.title || "").toLowerCase();
+  const targetUrl = (page, param) => {
+    const id = notification.targetId || params.get(param);
+    return id ? page + "?" + param + "=" + encodeURIComponent(id) : page;
+  };
 
-  if (targetType === "order" || ["order", "payment", "delivery"].includes(type) || route.startsWith("/customer/orders")) {
-    return targetId ? `/my-orders?orderId=${targetId}` : "/my-orders";
+  if (targetType === "order" || ["order", "payment", "delivery"].includes(type) || ["/customer/orders", "/my-orders"].includes(path)) {
+    return targetUrl("/my-orders", "orderId");
   }
-
-  if (["contact", "contact_message"].includes(targetType) || route.startsWith("/customer/contact") || route.startsWith("/contact")) {
-    return targetId ? `/contact?messageId=${targetId}` : "/contact";
+  if (["contact", "contact_message"].includes(targetType) || ["/customer/contact", "/contact"].includes(path)) {
+    return targetUrl("/contact", "messageId");
   }
-
-  if (
-    ["unit", "warranty"].includes(targetType) ||
-    type === "warranty" ||
-    ["maintenance_due", "amp_due_soon", "amp_overdue"].includes(category) ||
-    route.startsWith("/customer/units")
-  ) {
-    const page = type === "warranty" || targetType === "warranty" || routeQuery.get("page") === "warranty"
-      ? "warranty"
-      : "amp";
-    return targetId ? `/myunit?unitId=${targetId}&page=${page}` : "/myunit";
+  if (["service_request", "service"].includes(targetType) || ["/customer/service-requests", "/customer/services", "/services"].includes(path)) {
+    return targetUrl("/services", "requestId");
   }
-
-  if (route === "/customer/settings") return "/settings";
-  if (["service_request", "service"].includes(targetType) || route === "/customer/service-requests" || route === "/customer/services") {
-    return targetId ? `/services?requestId=${targetId}` : "/services";
+  const isUnit = ["unit", "warranty"].includes(targetType) || ["maintenance_due", "amp_due_soon", "amp_overdue"].includes(category);
+  if (isUnit || type === "warranty" || unitPathId || ["/myunit", "/customer/units"].includes(path)) {
+    const unitId = unitPathId || params.get("unitId") || (isUnit ? notification.targetId : "");
+    const page = type === "warranty" || targetType === "warranty" || params.get("page") === "warranty" ? "warranty" : "amp";
+    return unitId ? "/myunit?unitId=" + encodeURIComponent(unitId) + "&page=" + page : "/myunit";
   }
-  if (route === "/customer/home") return "/shop";
-  if (route.startsWith("/")) return route;
-  if (type === "service") return targetId ? `/services?requestId=${targetId}` : "/services";
-  return "/settings";
+  if (type === "service") return "/services";
+  if (["track your order status", "track live activity"].includes(title)) return "/my-orders";
+  if (["welcome to aeropulse", "welcome back to aeropulse"].includes(title)) return "/shop";
+  if (["/settings", "/customer/settings"].includes(path)) return "/settings" + (query ? "?" + query : "");
+  if (["/customer/home", "/customer/shop"].includes(path)) return "/shop";
+  if (["/home", "/shop", "/profile", "/faq"].includes(path)) return route;
+  return "";
 };

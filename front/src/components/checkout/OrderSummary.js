@@ -48,6 +48,8 @@ function OrderSummary({
   onRemoveItem,
   stockIssues = [],
   deliveryUnavailable = false,
+  checkingDelivery = false,
+  onChooseAddress,
   stockCheckedAt = "",
   isProcessing = false,
 }) {
@@ -157,11 +159,13 @@ function OrderSummary({
       <button
         type="button"
         className="place-order-btn"
-        onClick={onPlaceOrder}
-        disabled={hasStockIssues || deliveryUnavailable || isProcessing}
+        onClick={deliveryUnavailable ? onChooseAddress : onPlaceOrder}
+        disabled={checkingDelivery || isProcessing || (!deliveryUnavailable && hasStockIssues) || (deliveryUnavailable && !onChooseAddress)}
         aria-busy={isProcessing}
       >
-        {deliveryUnavailable
+        {checkingDelivery
+          ? t("Checking delivery branch…")
+          : deliveryUnavailable
           ? t("Choose a serviceable delivery address")
           : hasStockIssues
           ? t("Update cart to continue")

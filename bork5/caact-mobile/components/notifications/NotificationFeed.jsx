@@ -87,7 +87,8 @@ export default function NotificationFeed({ notifications, onOpen, onMove, archiv
             onMove={move} moveLabel={moveLabel} title={title} archived={archived}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${title}. ${t("Open alert")}`}
+            accessibilityLabel={`${title}. ${t(item.route ? "Open alert" : "Mark as read")}`}
+            accessibilityHint={item.message}
             accessibilityActions={disabled ? [] : [{ name: "moveAlert", label: moveLabel }]}
             onAccessibilityAction={({ nativeEvent }) => { if (!disabled && nativeEvent.actionName === "moveAlert") move(); }}
             disabled={disabled}
@@ -114,10 +115,10 @@ export default function NotificationFeed({ notifications, onOpen, onMove, archiv
                 <Text style={[TYPE.card, { flex: 1, color: COLORS.textPrimary }]}>{title}</Text>
                 {unread ? <View accessibilityLabel={t("Unread")} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: accent }} /> : null}
               </View>
-              <Text style={[TYPE.body, { color: COLORS.textSecondary, marginTop: SPACING.xs }]}>{item.message || t("Open to view the update.")}</Text>
+              <Text style={[TYPE.body, { color: COLORS.textSecondary, marginTop: SPACING.xs }]}>{item.message}</Text>
               {maintenance ? <Text style={[TYPE.label, { color: severityColor, marginTop: SPACING.xs }]}>{t("AC maintenance · Open unit")}</Text> : null}
             </View>
-            <Ionicons name="chevron-forward" size={20} color={COLORS.textSecondary} />
+            {item.route ? <Ionicons name="chevron-forward" size={20} color={COLORS.textSecondary} /> : null}
           </Pressable>
           </SwipeRow>
         );

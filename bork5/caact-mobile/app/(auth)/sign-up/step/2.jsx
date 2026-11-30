@@ -22,6 +22,7 @@ import {
   PERSON_NAME_MAX_LENGTH,
   validatePersonName,
   validatePasswordStrength,
+  getWeakPasswordAdvice,
   passwordStrengthLabel,
 } from "../../../../utils/authValidation";
 
@@ -76,7 +77,7 @@ export default function SignUpStep2() {
     if (!form.password) nextErrors.password = t("Password is required.");
     else if (form.password.length < 8) nextErrors.password = t("Password must be at least 8 characters.");
     else if (form.password.length > 25) nextErrors.password = t("Password must not exceed 25 characters.");
-    else if ((passwordScore ?? 0) < 65) nextErrors.password = t("Password is not strong enough. Aim for Strong strength.");
+    else if ((passwordScore ?? 0) < 65) nextErrors.password = t(getWeakPasswordAdvice(form.password));
     if (confirmPasswordError) nextErrors.confirmPassword = t(confirmPasswordError);
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;

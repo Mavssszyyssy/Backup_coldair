@@ -28,8 +28,9 @@ vi.mock("../common/boutique/BoutiqueFooter", () => ({ default: () => null }));
 vi.mock("../common/boutique/BoutiqueHeader", () => ({ default: ({ subtitle }) => <div>{subtitle}</div> }));
 vi.mock("../common/boutique/BoutiqueNotifications", () => ({ default: () => null }));
 vi.mock("../common/boutique/BoutiqueSideMenu", () => ({ default: () => null }));
-vi.mock("./ShopCatalogue", () => ({ default: ({ products, onBuyNow }) => (
+vi.mock("./ShopCatalogue", () => ({ default: ({ products, onBuyNow, notice }) => (
   <>
+    {notice && <p>{notice}</p>}
     <ul aria-label="Catalog results">{products.map((product) => <li key={product.id}>{product.name}</li>)}</ul>
     {products.length > 0 && <button onClick={() => onBuyNow(products[0])}>Buy Now</button>}
   </>
@@ -180,17 +181,21 @@ test("an older anonymous response cannot replace branch-specific stock after sig
   view.unmount();
 });
 
-test("an unmatched saved address retains the coverage error instead of showing unrelated stock", async () => {
+test("an unmatched saved address shows a coverage notice and keeps the public catalogue browsable", async () => {
   authState.authenticated = true;
   const address = { city: "Outside Service Area", isDefault: true };
-  resolveConfiguredBranch.mockRejectedValueOnce(new Error("No coverage"));
+  resolveConfiguredBranch.mockRejectedValueOnce(Object.assign(new Error("No coverage"), { status: 422 }));
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
-    apiRequest.mockResolvedValue({ addresses: [address], deliveryBranch: "" });
+    apiRequest.mockImplementation(async (path) => path === "/products/public"
+      ? { products: [{ id: "p1", name: "Global Fixture", stock: 2, price: 100 }] }
+      : { addresses: [address], deliveryBranch: "" });
     render(<Shop />);
     await act(async () => {});
     expect(resolveConfiguredBranch).toHaveBeenCalledWith(address, { display: true, fresh: false });
-    expect(apiRequest.mock.calls.some(([path]) => path.startsWith("/products/public"))).toBe(false);
+    expect(apiRequest.mock.calls.some(([path]) => path === "/products/public")).toBe(true);
+    expect(document.body).toHaveTextContent("outside our service areas");
+    expect(document.body).toHaveTextContent("Global Fixture");
   } finally {
     log.mockRestore();
   }

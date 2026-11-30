@@ -85,3 +85,10 @@ test("switches shop labels while preserving product names and stock order", () =
   expect(screen.getByText("Available now (1)")).toBeInTheDocument();
   expect(screen.getByText("Out of stock (1)")).toBeInTheDocument();
 });
+
+test("A to Z presents an out-of-stock A item before an in-stock Z item", () => {
+  languageState.value = "English";
+  render(<ShopCatalogue products={[product("Alpha", false), product("Zulu", true)]} sortBy="name_asc"
+    onProductClick={vi.fn()} onSortChange={vi.fn()} />);
+  expect([...document.querySelectorAll(".bq-card .bq-name")].map((item) => item.textContent)).toEqual(["Alpha", "Zulu"]);
+});

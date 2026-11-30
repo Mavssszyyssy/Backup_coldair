@@ -21,7 +21,8 @@ it('adding the first address settles without a repeated stock/address request lo
     return { products: [{ id: 'p1', stock: 5 }] };
   });
   render(<MemoryRouter><Checkout /></MemoryRouter>);
-  fireEvent.click(screen.getByRole('button', { name: /add new address/i }));
+  await screen.findByText(/No saved addresses/);
+  fireEvent.click(screen.getByRole('button', { name: /choose a serviceable delivery address/i }));
   fireEvent.click(screen.getByText('Save fixture address'));
   await screen.findByText('Delivery address saved and ready for checkout.');
   await waitFor(() => expect(fixture.synchronizeAddresses).toHaveBeenCalled());
@@ -45,6 +46,7 @@ it('confirms a saved delivery-address change only after the update succeeds', as
   });
   render(<MemoryRouter><Checkout /></MemoryRouter>);
   await screen.findByText('Test street');
+  expect(screen.getByText('Molino I, Bacoor, Cavite, 4102')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   fireEvent.click(screen.getByText('Save edited fixture address'));
   await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/users/addresses/a1', expect.objectContaining({ method: 'PATCH' })));

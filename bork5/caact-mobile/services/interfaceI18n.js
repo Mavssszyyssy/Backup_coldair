@@ -4054,6 +4054,18 @@ const FILIPINO = {
   "All payments": "Lahat ng katayuan ng bayad",
   "Try a different search or filter.": "Subukan ang ibang paghahanap o filter.",
   "Delivery address for local stock": "Address ng paghahatiran para sa stock ng sangay",
+  "Open related page": "Buksan ang kaugnay na pahina",
+  "Delivery address needed": "Kailangan ng address ng paghahatid",
+  "Checking delivery branch…": "Sinusuri ang sangay para sa paghahatid…",
+  "Choose a serviceable delivery address before reordering.": "Pumili muna ng address na sakop ng serbisyo bago umorder muli.",
+  "Your saved delivery address is outside our service areas. Choose a different address before ordering.": "Wala sa saklaw ng aming serbisyo ang naka-save mong address. Pumili ng ibang address bago umorder.",
+  "Local stock could not be confirmed. Showing stock across all branches.": "Hindi makumpirma ang stock para sa iyong address. Ipinapakita ang stock sa lahat ng sangay.",
+  "Unable to load delivery addresses. Please try again.": "Hindi ma-load ang mga address ng paghahatid. Subukang muli.",
+  "A new verification code was sent. Check the latest email.": "Nagpadala ng bagong verification code. Tingnan ang pinakabagong email.",
+  "Some items could not be reordered at your delivery branch.": "May mga item na hindi ma-order muli sa sangay na maghahatid sa iyo.",
+  "These items are no longer available in the requested quantities for your delivery address.": "Hindi na available ang hinihinging dami ng mga item para sa iyong address.",
+  "Unable to reorder. Please try again.": "Hindi ma-order muli ang mga item. Subukang muli.",
+  "Cannot reorder": "Hindi ma-order muli",
 };
 
 export const isFilipino = (language = "") => String(language).trim().toLowerCase() === "filipino";

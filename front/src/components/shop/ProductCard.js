@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { useUser } from "../../context/UserContext";
 import { translateText } from "../../utils/customerI18n";
+import { getCatalogDisplayName } from "../../domain/cart/catalogCartProduct";
 import { formatPesoAmount } from "../../utils/currency";
 import { getBrandLogo } from "../../config/brandLogos";
 import { getCatalogThumbnailUrl } from "../../config/catalogImages";
@@ -47,14 +48,7 @@ export default function ProductCard({
   const t = (value) => translateText(value, currentLanguage);
   const IconComp = productPlaceholderIcon(product);
 
-  // Strip brand and "AC" from title
-  const nameBase = product.name
-    .toLowerCase()
-    .startsWith(product.brand.toLowerCase())
-    ? product.name.slice(product.brand.length).trim()
-    : product.name;
-
-  const displayName = nameBase.replace(/\s*AC\s*$/gi, "").trim();
+  const displayName = getCatalogDisplayName(product);
 
   const horsepower = product.specs || product.capacity || "";
   const brandLogoUrl = getBrandLogo(product.brand);

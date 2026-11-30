@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiRequest } from "../../config/api";
 import { openOnlineCheckout } from "../../domain/checkout/openOnlineCheckout";
-import { resolveReorderCartProduct } from "../../domain/cart/catalogCartProduct";
+import { mapCatalogProductToCartProduct, planCustomerReorder } from "../../domain/cart/catalogCartProduct";
+import { resolveConfiguredBranch } from "../../domain/branches/branchRouting";
+import { alertDialog, confirmDialog } from "../../utils/dialog";
 import { useCart } from "../../context/CartContext";
 import { useUser } from "../../context/UserContext";
 import { translateText } from "../../utils/customerI18n";
@@ -65,7 +67,8 @@ const normalizeCustomerOrder = (order = {}) => ({
 function MyOrders() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { addToCart } = useCart();
+  const { cart, addToCart } = useCart();
+  const reorderPending = useRef(false);
   const { isAuthenticated, currentLanguage } = useUser();
   const t = (value) => translateText(value, currentLanguage);
   const [orders, setOrders] = useState([]);
@@ -188,26 +191,41 @@ function MyOrders() {
   };
 
   const handleReorder = async (order) => {
-    if (reorderingOrderId) return;
+    if (reorderPending.current) return;
+    reorderPending.current = true;
     setReorderingOrderId(String(order.id));
 
-    let catalogProducts = [];
     try {
-      const response = await apiRequest("/products/public", { silentConnection: true });
-      catalogProducts = response.products || [];
+      const { addresses = [] } = await apiRequest("/users/addresses", { fresh: true });
+      const address = addresses.find((item) => item.isDefault) || addresses[0];
+      const branch = address ? await resolveConfiguredBranch(address) : "";
+      if (!branch) {
+        const manage = await confirmDialog({
+          title: t("Delivery address needed"),
+          message: t("Choose a serviceable delivery address before reordering."),
+          confirmText: t("Manage saved addresses"),
+          cancelText: t("Cancel"),
+        });
+        if (manage) navigate("/settings?tab=addresses");
+        return;
+      }
+      const { products = [] } = await apiRequest("/products/public?branch=" + encodeURIComponent(branch), { fresh: true });
+      const { additions, unavailable } = planCustomerReorder(order.items, products.map(mapCatalogProductToCartProduct), cart);
+      if (!additions.length) {
+        void alertDialog(t("These items are no longer available in the requested quantities for your delivery address."));
+        return;
+      }
+      for (const { product, quantity } of additions) addToCart({ ...product, fulfillmentBranch: branch }, quantity);
+      if (unavailable.length) {
+        await alertDialog(t("Some items could not be reordered at your delivery branch.") + " " + unavailable.join(", "));
+      }
+      navigate("/shop", { state: { openCart: true } });
     } catch (error) {
-      console.warn("Could not refresh catalogue details for reorder", error);
+      void alertDialog(error.message || t("Unable to reorder. Please try again."));
+    } finally {
+      setReorderingOrderId("");
+      reorderPending.current = false;
     }
-
-    order.items.forEach((item) => {
-      addToCart(
-        resolveReorderCartProduct(item, catalogProducts),
-        item.quantity,
-      );
-    });
-    alert(t("Items added to cart!"));
-    setReorderingOrderId("");
-    navigate("/shop");
   };
 
   const handleReceipt = (order) => {

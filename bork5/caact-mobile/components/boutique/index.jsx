@@ -40,12 +40,12 @@ export function BoutiqueText({ children, variant = "body", color = BQ_COLORS.ink
   return <Text {...props} style={[textStyles[variant] || textStyles.body, { color, textAlign: align }, style]}>{children}</Text>;
 }
 
-export function BoutiqueScreen({ children, contentContainerStyle, style }) {
+export function BoutiqueScreen({ children, contentContainerStyle, style, scrollRef }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const hasBottomNav = pathname === "/customer/shop" || pathname === "/customer/orders";
   const bottomClearance = BQ_SPACING.md + (hasBottomNav ? 0 : insets.bottom);
-  return <KeyboardAwareScrollView style={[{ flex: 1, backgroundColor: BQ_COLORS.bg }, style]} minBottomPadding={bottomClearance} contentContainerStyle={[{ padding: BQ_SPACING.md, gap: BQ_SPACING.md }, contentContainerStyle]}>{children}</KeyboardAwareScrollView>;
+  return <KeyboardAwareScrollView ref={scrollRef} style={[{ flex: 1, backgroundColor: BQ_COLORS.bg }, style]} minBottomPadding={bottomClearance} contentContainerStyle={[{ padding: BQ_SPACING.md, gap: BQ_SPACING.md }, contentContainerStyle]}>{children}</KeyboardAwareScrollView>;
 }
 
 export function BoutiqueCard({ children, onPress, padding = BQ_SPACING.md, elevated = true, style }) {

@@ -3,11 +3,18 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import CustomerOrdersScreen from "../app/customer/orders";
 
 const mockGetOrderPage = jest.fn();
+const mockPush = jest.fn();
+const mockAddToCart = jest.fn();
+const mockMe = jest.fn();
+const mockFetchProducts = jest.fn();
+jest.mock("./api", () => ({ me: (...args) => mockMe(...args) }));
+jest.mock("../context/CartContext", () => ({ useCart: () => ({ cart: [], addToCart: mockAddToCart }) }));
+jest.mock("../context/UserContext", () => ({ useUserContext: () => ({ token: "fixture-token" }) }));
 
 jest.mock("expo-router", () => {
   const React = require("react");
   return {
-    useRouter: () => ({ push: jest.fn() }),
+    useRouter: () => ({ push: mockPush }),
     useLocalSearchParams: () => ({}),
     useFocusEffect: (effect) => React.useEffect(effect, [effect]),
   };
@@ -21,7 +28,16 @@ jest.mock("./orderStorage", () => ({
   requestOrderCancellation: jest.fn(),
   retryOrderPayment: jest.fn(),
 }));
-jest.mock("./ecommerceService", () => ({ formatPeso: (value) => `₱${value}` }));
+jest.mock("./ecommerceService", () => ({
+  formatPeso: (value) => "₱" + value,
+  fetchShopProducts: (...args) => mockFetchProducts(...args),
+  getShopDeliveryAddress: (user) => user.addresses[0],
+  resolveConfiguredInventoryBranch: async () => "Cavite",
+  planCustomerReorder: (_items, catalogue) => ({
+    additions: [{ product: catalogue[0], quantity: 1 }],
+    unavailable: [],
+  }),
+}));
 jest.mock("./cartDisplayService", () => ({ formatCartModel: () => "Test model" }));
 jest.mock("../hooks/useInterfaceLanguage", () => ({
   useInterfaceLanguage: () => ({ language: "English", t: (value) => value }),
@@ -118,4 +134,18 @@ test("a slower response for an older filter cannot replace the latest order resu
 
   expect(screen.getByText("Order #1234ABCD")).toBeTruthy();
   expect(screen.queryByText("Order #8765WXYZ")).toBeNull();
+});
+
+test("mobile Reorder adds current branch stock and opens the shop cart", async () => {
+  mockGetOrderPage.mockResolvedValue(page([order({
+    workflowStatus: "complete", items: [{ id: "order-item", productId: "ac-1", name: "Test AC", quantity: 1 }],
+  })]));
+  mockMe.mockResolvedValue({ success: true, user: { addresses: [{ id: "saved", city: "Bacoor" }] } });
+  mockFetchProducts.mockResolvedValue([{ id: "ac-1", price: 24000, stock: 2 }]);
+  await render(<CustomerOrdersScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "View details" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Reorder" }));
+  expect(mockFetchProducts).toHaveBeenCalledWith("Cavite");
+  expect(mockAddToCart).toHaveBeenCalledWith({ id: "ac-1", price: 24000, stock: 2, fulfillmentBranch: "Cavite" }, 1);
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/customer/shop", params: { openCart: "1" } });
 });
