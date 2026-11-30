@@ -33,19 +33,19 @@ const load = (path, fallback) => {
   return requests.get(path);
 };
 
-export const psgcRegions = () => load('/regions/', named(getRegions()).map((region) =>
+export const psgcRegions = () => load('/regions', named(getRegions()).map((region) =>
   isMetroManila(region.name) ? { ...region, code: NCR } : region));
 
 export const psgcProvinces = (regionCode, regionName) => {
   if (isNcrCode(regionCode) || (!regionCode && isMetroManila(regionName))) return Promise.resolve([{ name: 'Metro Manila', code: `region:${NCR}` }]);
-  return load(regionCode ? `/regions/${encodeURIComponent(regionCode)}/provinces/` : '', named(getProvincesByRegion(regionName)));
+  return load(regionCode ? `/regions/${encodeURIComponent(regionCode)}/provinces` : '', named(getProvincesByRegion(regionName)));
 };
 
 export const psgcLocalities = (provinceCode, regionCode, regionName, provinceName) => {
   const regionLevel = String(provinceCode).startsWith('region:');
   const code = regionLevel ? String(provinceCode).slice(7) : provinceCode;
   const path = code && !String(code).startsWith('fallback:')
-    ? `/${regionLevel ? 'regions' : 'provinces'}/${encodeURIComponent(code)}/cities-municipalities/`
+    ? `/${regionLevel ? 'regions' : 'provinces'}/${encodeURIComponent(code)}/cities-municipalities`
     : '';
   if ((regionLevel && isNcrCode(code)) || (!code && isMetroManila(regionName) && isMetroManila(provinceName))) {
     return load(path, withCodes(NCR_LOCALITIES));
@@ -56,7 +56,7 @@ export const psgcLocalities = (provinceCode, regionCode, regionName, provinceNam
 export const psgcBarangays = (localityCode, regionName, provinceName, cityName) => {
   const isParanaque = [PARANAQUE_CODE, '1381000000'].includes(localityCode) || (!localityCode && isMetroManila(provinceName) && comparable(cityName) === 'paranaque');
   const code = isParanaque ? PARANAQUE_CODE : localityCode;
-  const path = code ? `/cities-municipalities/${encodeURIComponent(code)}/barangays/` : '';
+  const path = code ? `/cities-municipalities/${encodeURIComponent(code)}/barangays` : '';
   if (isParanaque) {
     const known = withCodes(PARANAQUE_BARANGAYS);
     return load(path, known);

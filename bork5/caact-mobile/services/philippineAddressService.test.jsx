@@ -9,9 +9,10 @@ jest.mock("../constants/config", () => ({ API_BASE: "https://example.test/api" }
 test("mobile reads the current nationwide directory and refreshes stale lists", async () => {
   const originalFetch = global.fetch;
   const result = {
-    "/regions/": [{ name: "Negros Island Region (NIR)", code: "1800000000" }],
-    "/regions/1800000000/provinces/": [{ name: "Negros Occidental", code: "064500000" }],
-    "/provinces/064500000/cities-municipalities/": [{ name: "City of Bacolod", code: "064501000", isCity: true }],
+    "/regions": [{ name: "Negros Island Region (NIR)", code: "1800000000" }],
+    "/regions/1800000000/provinces": [{ name: "Negros Occidental", code: "064500000" }],
+    "/provinces/064500000/cities-municipalities": [{ name: "City of Bacolod", code: "064501000", isCity: true }],
+    "/cities-municipalities/064501000/barangays": [{ name: "Mandalagan", code: "064501023" }],
   };
   global.fetch = jest.fn(async (url) => ({
     ok: true,
@@ -26,9 +27,12 @@ test("mobile reads the current nationwide directory and refreshes stale lists", 
     const [province] = await getProvincesByRegion(region.code);
     const [city] = await getLocalitiesByProvince(province.code, region.code);
     expect(city).toMatchObject({ name: "City of Bacolod", code: "064501000", isCity: true });
-    expect(global.fetch).toHaveBeenCalledTimes(3);
+    expect(await getBarangaysByLocality(city.code)).toEqual([
+      expect.objectContaining({ name: "Mandalagan" }),
+    ]);
+    expect(global.fetch).toHaveBeenCalledTimes(4);
     await getPhilippineRegions();
-    expect(global.fetch).toHaveBeenCalledTimes(3);
+    expect(global.fetch).toHaveBeenCalledTimes(4);
   } finally {
     await AsyncStorage.clear();
     global.fetch = originalFetch;

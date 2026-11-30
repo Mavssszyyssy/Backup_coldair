@@ -12,9 +12,9 @@ it('uses the same PSGC region, NCR and locality identity structure as mobile', a
   const { psgcRegions, psgcProvinces, psgcLocalities, psgcBarangays, matchingLocation } = service;
   const fetchMock = vi.fn(async (url) => ({
     ok: true,
-    json: async () => url.endsWith('/regions/')
+    json: async () => url.endsWith('/regions')
       ? [{ name: 'National Capital Region', code: '130000000' }]
-      : url.includes('/cities-municipalities/') && url.endsWith('/barangays/')
+      : url.includes('/cities-municipalities/') && url.endsWith('/barangays')
         ? [{ name: 'Central Signal Village', code: '137607005' }]
         : [{ name: 'Taguig', code: '137607000' }],
   }));
@@ -26,7 +26,11 @@ it('uses the same PSGC region, NCR and locality identity structure as mobile', a
     .toContainEqual({ name: 'Taguig', code: '137607000' });
   expect(await psgcBarangays('137607000', 'National Capital Region', 'Metro Manila', 'Taguig'))
     .toContainEqual({ name: 'Central Signal Village', code: '137607005' });
-  expect(fetchMock.mock.calls.some(([url]) => url.includes('/locations/regions/130000000/cities-municipalities/'))).toBe(true);
+  expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+    '/api/locations/regions',
+    '/api/locations/regions/130000000/cities-municipalities',
+    '/api/locations/cities-municipalities/137607000/barangays',
+  ]);
   expect(matchingLocation([{ name: 'Region IV-A (CALABARZON)', code: '040000000' }], 'CALABARZON (Region IV-A)').code).toBe('040000000');
 });
 

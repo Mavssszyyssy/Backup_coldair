@@ -105,7 +105,7 @@ const knownParanaqueBarangays = PARANAQUE_BARANGAYS.map(([code, name]) => normal
 export async function getPhilippineRegions() {
   return loadList(
     `psgc_regions_${CACHE_VERSION}`,
-    "/regions/",
+    "/regions",
     normalizeRegion,
     FALLBACK_REGIONS,
   );
@@ -131,7 +131,7 @@ export async function getProvincesByRegion(regionCode) {
   }));
   return loadList(
     `psgc_provinces_${CACHE_VERSION}_${regionCode}`,
-    `/regions/${encodeURIComponent(regionCode)}/provinces/`,
+    `/regions/${encodeURIComponent(regionCode)}/provinces`,
     normalizeProvince,
     fallback,
   );
@@ -143,8 +143,8 @@ export async function getLocalitiesByProvince(provinceCode, regionCode = "") {
   const code = regionLevel ? String(provinceCode).slice(7) : String(provinceCode);
   if (code.startsWith("fallback:")) return [];
   const endpoint = regionLevel
-    ? `/regions/${encodeURIComponent(code)}/cities-municipalities/`
-    : `/provinces/${encodeURIComponent(code)}/cities-municipalities/`;
+    ? `/regions/${encodeURIComponent(code)}/cities-municipalities`
+    : `/provinces/${encodeURIComponent(code)}/cities-municipalities`;
   const known = regionLevel && [NCR_REGION_CODE, "1300000000"].includes(code) ? knownNcrLocalities : [];
   return loadList(
     `psgc_localities_${CACHE_VERSION}_${provinceCode}_${regionCode}`,
@@ -158,7 +158,7 @@ export async function getLocalitiesByProvince(provinceCode, regionCode = "") {
 export async function getPhilippineLocalities() {
   return loadList(
     `psgc_all_localities_${CACHE_VERSION}`,
-    "/cities-municipalities/",
+    "/cities-municipalities",
     normalizeLocality,
   );
 }
@@ -168,7 +168,7 @@ export async function getBarangaysByLocality(localityCode) {
   const known = [PARANAQUE_CODE, "1381000000"].includes(String(localityCode)) ? knownParanaqueBarangays : [];
   return loadList(
     `psgc_barangays_${CACHE_VERSION}_${localityCode}`,
-    `/cities-municipalities/${encodeURIComponent(localityCode)}/barangays/`,
+    `/cities-municipalities/${encodeURIComponent(localityCode)}/barangays`,
     normalizeBarangay,
     known,
   );
