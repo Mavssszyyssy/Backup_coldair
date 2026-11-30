@@ -1,7 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { API_BASE } from "../constants/config";
+import { NCR_LOCALITIES, PARANAQUE_BARANGAYS, PARANAQUE_CODE } from "./ncrAddressFallback";
 
-const PSGC_BASE_URL = "https://psgc.gitlab.io/api";
-const CACHE_VERSION = "v2";
+const PSGC_BASE_URL = `${API_BASE}/locations`;
+const CACHE_VERSION = "v3";
+const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 const NCR_REGION_CODE = "130000000";
 const NCR_PROVINCE_CODE = `region:${NCR_REGION_CODE}`;
 
@@ -27,21 +30,16 @@ function safeParse(value, fallback) {
   }
 }
 
-async function readCache(key, fallback = []) {
-  const parsed = safeParse(await AsyncStorage.getItem(key), fallback);
-  return Array.isArray(parsed) ? parsed : fallback;
-}
-
-async function writeCache(key, value) {
-  await AsyncStorage.setItem(key, JSON.stringify(value));
-}
-
 async function loadList(cacheKey, endpoint, normalize, fallback = []) {
-  const cached = await readCache(cacheKey);
-  if (cached.length) return cached;
+  const cached = safeParse(await AsyncStorage.getItem(cacheKey).catch(() => null), null);
+  const savedItems = Array.isArray(cached?.items) ? cached.items : [];
+  if (savedItems.length && Date.now() - cached.savedAt < CACHE_MAX_AGE) return savedItems;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
 
   try {
-    const response = await fetch(`${PSGC_BASE_URL}${endpoint}`);
+    const response = await fetch(`${PSGC_BASE_URL}${endpoint}`, { signal: controller.signal });
     if (!response.ok) throw new Error(`PSGC request failed (${response.status}).`);
     const payload = await response.json();
     const items = Array.isArray(payload)
@@ -51,14 +49,16 @@ async function loadList(cacheKey, endpoint, normalize, fallback = []) {
           .sort((left, right) => left.displayName.localeCompare(right.displayName))
       : [];
     if (items.length) {
-      await writeCache(cacheKey, items);
+      await AsyncStorage.setItem(cacheKey, JSON.stringify({ items, savedAt: Date.now() })).catch(() => {});
       return items;
     }
   } catch {
     // Keep the form usable during a temporary PSGC outage.
+  } finally {
+    clearTimeout(timeout);
   }
 
-  return fallback;
+  return savedItems.length ? savedItems : fallback;
 }
 
 const normalizeRegion = (item = {}) => ({
@@ -95,6 +95,13 @@ const normalizeBarangay = (item = {}) => ({
   municipalityCode: String(item.municipalityCode || ""),
 });
 
+const knownNcrLocalities = NCR_LOCALITIES.map(([code, name]) => normalizeLocality({
+  code, name, regionCode: NCR_REGION_CODE, isCity: name !== "Pateros", isMunicipality: name === "Pateros",
+}));
+const knownParanaqueBarangays = PARANAQUE_BARANGAYS.map(([code, name]) => normalizeBarangay({
+  code, name, cityCode: PARANAQUE_CODE,
+}));
+
 export async function getPhilippineRegions() {
   return loadList(
     `psgc_regions_${CACHE_VERSION}`,
@@ -106,7 +113,7 @@ export async function getPhilippineRegions() {
 
 export async function getProvincesByRegion(regionCode) {
   if (!regionCode) return [];
-  if (String(regionCode) === NCR_REGION_CODE) {
+  if ([NCR_REGION_CODE, "1300000000"].includes(String(regionCode))) {
     return [{
       code: NCR_PROVINCE_CODE,
       name: "Metro Manila",
@@ -138,10 +145,12 @@ export async function getLocalitiesByProvince(provinceCode, regionCode = "") {
   const endpoint = regionLevel
     ? `/regions/${encodeURIComponent(code)}/cities-municipalities/`
     : `/provinces/${encodeURIComponent(code)}/cities-municipalities/`;
+  const known = regionLevel && [NCR_REGION_CODE, "1300000000"].includes(code) ? knownNcrLocalities : [];
   return loadList(
     `psgc_localities_${CACHE_VERSION}_${provinceCode}_${regionCode}`,
     endpoint,
     normalizeLocality,
+    known,
   );
 }
 
@@ -156,10 +165,12 @@ export async function getPhilippineLocalities() {
 
 export async function getBarangaysByLocality(localityCode) {
   if (!localityCode || String(localityCode).startsWith("fallback:")) return [];
+  const known = [PARANAQUE_CODE, "1381000000"].includes(String(localityCode)) ? knownParanaqueBarangays : [];
   return loadList(
     `psgc_barangays_${CACHE_VERSION}_${localityCode}`,
     `/cities-municipalities/${encodeURIComponent(localityCode)}/barangays/`,
     normalizeBarangay,
+    known,
   );
 }
 
@@ -171,10 +182,18 @@ const comparable = (value = "") => String(value)
   .replace(/[^a-z0-9]+/g, " ")
   .trim();
 
+const comparableNames = (name) => {
+  const text = String(name || "");
+  const qualifiers = Array.from(text.matchAll(/\(([^)]+)\)/g), ([, qualifier]) => qualifier);
+  return [text, text.replace(/\([^)]+\)/g, ""), ...qualifiers].map(comparable).filter(Boolean);
+};
+
 const findNamedItem = (items, value) => {
   const needle = comparable(value);
   if (!needle) return null;
+  const names = comparableNames(value);
   return items.find((item) => comparable(item.name) === needle || comparable(item.displayName) === needle)
+    || items.find((item) => comparableNames(item.name).some((part) => names.includes(part)))
     || items.find((item) => comparable(item.name).includes(needle) || needle.includes(comparable(item.name)))
     || null;
 };

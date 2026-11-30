@@ -368,7 +368,7 @@ export default function CustomerSettingsScreen() {
     const firstNameError = validatePersonName(profileForm.name_first, "First name");
     const lastNameError = validatePersonName(profileForm.name_last, "Last name");
     const suffixError = validateAccountSuffix(profileForm.suffix);
-    const aliasError = /^[a-z0-9_.-]{3,30}$/.test(toText(profileForm.alias)) ? "" : "Username must be 3-30 letters, numbers, dots, underscores, or hyphens.";
+    const aliasError = /^[a-z0-9_.-]{3,30}$/i.test(toText(profileForm.alias)) ? "" : "Username must be 3-30 letters, numbers, dots, underscores, or hyphens.";
     const phoneError = validatePhone(profileForm.phone);
     if (firstNameError) errors.name_first = firstNameError;
     if (lastNameError) errors.name_last = lastNameError;
@@ -568,7 +568,7 @@ export default function CustomerSettingsScreen() {
         <TextField translate={t} label={t("First name")} value={profileForm.name_first} editable={!saving} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${profileForm.name_first?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateProfileField("name_first", value.replace(/[0-9]/g, ""))} error={t(profileErrors.name_first)} />
         <TextField translate={t} label={t("Last name")} value={profileForm.name_last} editable={!saving} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${profileForm.name_last?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateProfileField("name_last", value.replace(/[0-9]/g, ""))} error={t(profileErrors.name_last)} />
         <TextField translate={t} label={t("Suffix (optional)")} value={profileForm.suffix} editable={!saving} maxLength={12} helperText={`${profileForm.suffix?.length || 0}/12`} onChangeText={(value) => updateProfileField("suffix", value)} error={t(profileErrors.suffix)} />
-        <TextField maxLength={30} translate={t} label={t("Username")} value={profileForm.alias} editable={!saving} onChangeText={(value) => updateProfileField("alias", value.toLowerCase().trim())} autoCapitalize="none" error={profileErrors.alias} />
+        <TextField maxLength={30} translate={t} label={t("Username")} value={profileForm.alias} editable={!saving} onChangeText={(value) => updateProfileField("alias", value)} autoCapitalize="none" error={profileErrors.alias} />
         <TextField translate={t} label={t("Email")} value={profileForm.email} editable={false} helperText={t("Email cannot be changed here. Contact support if you need to update it.")} style={{ backgroundColor: COLORS.bg, color: COLORS.textMuted }} />
         <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Phone")} value={profileForm.phone} editable={!saving} onChangeText={(value) => updateProfileField("phone", sanitizeLocalPhMobileInput(value, profileForm.phone))} keyboardType="phone-pad" placeholder="09XXXXXXXXX" error={profileErrors.phone} showKeyboardDone />
       </Section>}

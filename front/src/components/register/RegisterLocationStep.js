@@ -6,12 +6,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useState } from "react";
-import {
-  getBarangaysByCity,
-  getCitiesByProvince,
-  getProvincesByRegion,
-  getRegions,
-} from "../../domain/location/addressSelectors";
+import { useAddressOptions } from "../../domain/location/useAddressOptions";
 import BoutiqueBox from "../common/boutique/BoutiqueBox";
 import BoutiqueButton from "../common/boutique/BoutiqueButton";
 import BoutiqueGrid from "../common/boutique/BoutiqueGrid";
@@ -21,6 +16,13 @@ import BoutiqueText from "../common/boutique/BoutiqueText";
 import { BQ_COLORS, BQ_SHADOWS } from "../common/boutique/BoutiqueTheme";
 import PersistentErrorNotice from "../common/PersistentErrorNotice";
 import { translateText } from "../../utils/customerI18n";
+
+const ADDRESS_LEVELS = [
+  ["region", "regionCode"],
+  ["province", "provinceCode"],
+  ["city", "municipalityCode"],
+  ["barangay", "submunicipalityCode"],
+];
 
 const INITIAL_ADDRESS = {
   region: "",
@@ -57,35 +59,22 @@ export default function RegisterLocationStep({
   const [currentLoc, setCurrentLoc] = useState({ ...INITIAL_LOCATION });
   const [error, setError] = useState("");
 
-  const regions = getRegions();
-  const provinces = getProvincesByRegion(currentLoc.address.region);
-  const cities = getCitiesByProvince(
-    currentLoc.address.region,
-    currentLoc.address.province,
-  );
-  const barangays = getBarangaysByCity(
-    currentLoc.address.region,
-    currentLoc.address.province,
-    currentLoc.address.city,
-  );
+  const { regions, provinces, cities, barangays } = useAddressOptions(currentLoc.address, showAddForm);
+  const options = { region: regions, province: provinces, city: cities, barangay: barangays };
 
   const updateField = (field, value) => {
     if (error) setError("");
-    const updated = {
-      ...currentLoc,
-      address: { ...currentLoc.address, [field]: value },
-    };
-    if (field === "region") {
-      updated.address.province = "";
-      updated.address.city = "";
-      updated.address.barangay = "";
-    } else if (field === "province") {
-      updated.address.city = "";
-      updated.address.barangay = "";
-    } else if (field === "city") {
-      updated.address.barangay = "";
+    const address = { ...currentLoc.address, [field]: value };
+    const level = ADDRESS_LEVELS.findIndex(([name]) => name === field);
+    if (level >= 0) {
+      const [, codeField] = ADDRESS_LEVELS[level];
+      address[codeField] = options[field].find((item) => item.name === value)?.code || "";
+      for (const [name, code] of ADDRESS_LEVELS.slice(level + 1)) {
+        address[name] = "";
+        address[code] = "";
+      }
     }
-    setCurrentLoc(updated);
+    setCurrentLoc({ ...currentLoc, address });
   };
 
   const addLocation = () => {
@@ -219,7 +208,7 @@ export default function RegisterLocationStep({
               type="select"
               value={currentLoc.address.region}
               onChange={(e) => updateField("region", e.target.value)}
-              options={regions.map((r) => ({ value: r, label: r }))}
+              options={regions.map(({ name }) => ({ value: name, label: name }))}
               placeholder={t("Select Region")}
             />
             <BoutiqueInput
@@ -228,17 +217,17 @@ export default function RegisterLocationStep({
               value={currentLoc.address.province}
               onChange={(e) => updateField("province", e.target.value)}
               disabled={!currentLoc.address.region}
-              options={provinces.map((p) => ({ value: p, label: p }))}
+              options={provinces.map(({ name }) => ({ value: name, label: name }))}
               placeholder={t("Select Province")}
             />
             <BoutiqueInput
-              label={t("City")}
+              label={t("City / Municipality")}
               type="select"
               value={currentLoc.address.city}
               onChange={(e) => updateField("city", e.target.value)}
               disabled={!currentLoc.address.province}
-              options={cities.map((c) => ({ value: c, label: c }))}
-              placeholder={t("Select City")}
+              options={cities.map(({ name }) => ({ value: name, label: name }))}
+              placeholder={t("Select city or municipality")}
             />
             <BoutiqueInput
               label={t("Barangay")}
@@ -246,7 +235,7 @@ export default function RegisterLocationStep({
               value={currentLoc.address.barangay}
               onChange={(e) => updateField("barangay", e.target.value)}
               disabled={!currentLoc.address.city}
-              options={barangays.map((b) => ({ value: b, label: b }))}
+              options={barangays.map(({ name }) => ({ value: name, label: name }))}
               placeholder={t("Select Barangay")}
             />
             <BoutiqueBox style={{ gridColumn: "span 2" }}>

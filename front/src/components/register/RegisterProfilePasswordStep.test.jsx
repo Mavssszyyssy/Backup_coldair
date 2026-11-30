@@ -22,11 +22,12 @@ it("leaves username blank without an email-derived placeholder or automatic avai
   expect(username).toHaveValue("");
   expect(username).not.toHaveAttribute("placeholder");
   fireEvent.blur(username);
-  fireEvent.change(username, { target: { value: "my.username" } });
+  fireEvent.change(username, { target: { value: "My.Username" } });
+  expect(username).toHaveValue("My.Username");
   expect(apiRequest).not.toHaveBeenCalled();
   fireEvent.blur(username);
   await waitFor(() => expect(apiRequest).toHaveBeenCalledTimes(1));
-  expect(apiRequest).toHaveBeenCalledWith("/auth/check-alias?alias=my.username", { fresh: true });
+  expect(apiRequest).toHaveBeenCalledWith("/auth/check-alias?alias=My.Username", { fresh: true });
   await screen.findByText("Username available");
 });
 

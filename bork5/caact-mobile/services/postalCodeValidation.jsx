@@ -53,7 +53,8 @@ export function validatePostalCodeForAddress(address = {}) {
   if (!/^\d{4}$/.test(postalCode)) return "ZIP code must contain exactly 4 digits.";
   const rules = getPostalCodeRules(address);
   if (!rules.length) {
-    if (cityExistsAtAnotherLocation(address)) {
+    // An exact entry with no published ZIP rule can share a name with another city.
+    if (!Object.hasOwn(normalizedPostalCodeRules, keyFor(address)) && cityExistsAtAnotherLocation(address)) {
       return "Selected city, province, and region do not match.";
     }
     // The PSGC address picker covers more localities than the curated ZIP

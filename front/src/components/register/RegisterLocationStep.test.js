@@ -1,12 +1,12 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
 import RegisterLocationStep from './RegisterLocationStep';
 
-vi.mock('../../domain/location/addressSelectors', () => ({
-  getRegions: () => ['NCR'],
-  getProvincesByRegion: () => ['Metro Manila'],
-  getCitiesByProvince: () => ['Pasay City'],
-  getBarangaysByCity: () => ['Barangay 142'],
+vi.mock('../../domain/location/psgcAddressService', () => ({
+  psgcRegions: async () => [{ name: 'National Capital Region (NCR)', code: '130000000' }],
+  psgcProvinces: async () => [{ name: 'Metro Manila', code: 'region:130000000' }],
+  psgcLocalities: async () => [{ name: 'City of Parañaque', code: '137604000' }],
+  psgcBarangays: async () => [{ name: 'Santo Niño', code: '137604005' }],
 }));
 
 it('uses manual location entry and supports skipping without GPS', () => {
@@ -18,7 +18,7 @@ it('uses manual location entry and supports skipping without GPS', () => {
   expect(onNext).toHaveBeenCalledOnce();
 });
 
-it('validates and saves a manually entered location', () => {
+it('validates and saves a manually entered location with directory codes', async () => {
   const onFieldChange = vi.fn();
   render(<RegisterLocationStep formData={{ locations: [] }} onFieldChange={onFieldChange} onNext={vi.fn()} onBack={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
@@ -26,14 +26,23 @@ it('validates and saves a manually entered location', () => {
   expect(alert).toHaveClass('persistent-error-notice');
   expect(alert).toHaveTextContent('City and Street Address are required.');
   const selects = screen.getAllByRole('combobox');
-  ['NCR', 'Metro Manila', 'Pasay City', 'Barangay 142'].forEach((value, i) =>
-    fireEvent.change(selects[i], { target: { value } }));
+  const choices = ['National Capital Region (NCR)', 'Metro Manila', 'City of Parañaque', 'Santo Niño'];
+  for (const [index, name] of choices.entries()) {
+    await within(selects[index]).findByRole('option', { name });
+    fireEvent.change(selects[index], { target: { value: name } });
+  }
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText('House No., Building, Street'), { target: { value: '539 Test Street' } });
   fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
   expect(onFieldChange).toHaveBeenCalledWith('locations', [expect.objectContaining({
     source: 'manual',
-    address: { region: 'NCR', province: 'Metro Manila', city: 'Pasay City', barangay: 'Barangay 142', street: '539 Test Street' },
+    address: {
+      region: choices[0], regionCode: '130000000',
+      province: choices[1], provinceCode: 'region:130000000',
+      city: choices[2], municipalityCode: '137604000',
+      barangay: choices[3], submunicipalityCode: '137604005',
+      street: '539 Test Street',
+    },
     coordinates: expect.objectContaining({ latitude: null, longitude: null }),
   })]);
 });

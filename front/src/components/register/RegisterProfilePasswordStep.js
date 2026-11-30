@@ -97,7 +97,7 @@ export default function RegisterProfilePasswordStep({
    */
   const handleAliasChange = (val) => {
     aliasCheckVersion.current += 1;
-    onFieldChange("alias", val.toLowerCase().trim());
+    onFieldChange("alias", val);
     if (aliasStatus !== null) setAliasStatus(null);
     if (localErrors.alias) {
       setLocalErrors((prev) => {

@@ -186,9 +186,9 @@ export default function TechProfile() {
 
   const handleSave = async () => {
     if (saveInFlight.current) return;
-    const nextAlias = alias.trim().toLowerCase();
-    if (nextAlias !== String(current?.alias || "").trim().toLowerCase() &&
-      !/^[a-z0-9_.-]{3,30}$/.test(nextAlias)) {
+    const nextAlias = alias.trim();
+    if (nextAlias.toLowerCase() !== String(current?.alias || "").trim().toLowerCase() &&
+      !/^[a-z0-9_.-]{3,30}$/i.test(nextAlias)) {
       Alert.alert(t("Invalid username"), t("Username must be 3-30 letters, numbers, dots, underscores, or hyphens."));
       return;
     }

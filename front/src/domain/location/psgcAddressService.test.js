@@ -1,9 +1,15 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { psgcRegions, psgcProvinces, psgcLocalities, psgcBarangays, matchingLocation } from './psgcAddressService';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { getBarangaysByCity, getCitiesByProvince } from './addressSelectors';
 
+let service;
+beforeEach(async () => {
+  vi.resetModules();
+  service = await import('./psgcAddressService');
+});
 afterEach(() => vi.unstubAllGlobals());
 
 it('uses the same PSGC region, NCR and locality identity structure as mobile', async () => {
+  const { psgcRegions, psgcProvinces, psgcLocalities, psgcBarangays, matchingLocation } = service;
   const fetchMock = vi.fn(async (url) => ({
     ok: true,
     json: async () => url.endsWith('/regions/')
@@ -20,6 +26,19 @@ it('uses the same PSGC region, NCR and locality identity structure as mobile', a
     .toContainEqual({ name: 'Taguig', code: '137607000' });
   expect(await psgcBarangays('137607000', 'National Capital Region', 'Metro Manila', 'Taguig'))
     .toContainEqual({ name: 'Central Signal Village', code: '137607005' });
-  expect(fetchMock.mock.calls.some(([url]) => url.includes('/regions/130000000/cities-municipalities/'))).toBe(true);
-  expect(matchingLocation([{ name: 'CALABARZON', code: '040000000' }], 'CALABARZON (Region IV-A)').code).toBe('040000000');
+  expect(fetchMock.mock.calls.some(([url]) => url.includes('/locations/regions/130000000/cities-municipalities/'))).toBe(true);
+  expect(matchingLocation([{ name: 'Region IV-A (CALABARZON)', code: '040000000' }], 'CALABARZON (Region IV-A)').code).toBe('040000000');
+});
+
+it('includes Parañaque at signup and resolves a saved address even if its barangay lookup is offline', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Offline')));
+  const city = 'City of Parañaque';
+  expect(getCitiesByProvince('NCR', 'Metro Manila')).toContain(city);
+  expect(getBarangaysByCity('NCR', 'Metro Manila', city)).toHaveLength(16);
+  expect(await service.resolveSavedAddressCodes({
+    region: 'NCR', province: 'Metro Manila', city: 'Paranaque', barangay: 'Baclaran',
+  })).toEqual({
+    regionCode: '130000000', provinceCode: 'region:130000000',
+    municipalityCode: '137604000', submunicipalityCode: '137604001',
+  });
 });

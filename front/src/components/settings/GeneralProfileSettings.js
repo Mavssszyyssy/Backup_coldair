@@ -85,11 +85,13 @@ function GeneralProfileSettings({ user, onUpdateProfile }) {
   };
 
   const handleAliasBlur = async () => {
-    if (!formData.alias || formData.alias === user?.alias) {
+    const requestedAlias = formData.alias.trim();
+    const savedAlias = String(user?.alias || "").trim().toLowerCase();
+    if (!requestedAlias || requestedAlias.toLowerCase() === savedAlias) {
       setAliasStatus(null);
       return;
     }
-    if (formData.alias.length < 2) {
+    if (requestedAlias.length < 2) {
       setAliasStatus("taken"); // Treat as invalid
       return;
     }
@@ -97,7 +99,7 @@ function GeneralProfileSettings({ user, onUpdateProfile }) {
     setAliasStatus("checking");
     try {
       const res = await apiRequest(
-        `/auth/check-alias?alias=${encodeURIComponent(formData.alias)}`,
+        `/auth/check-alias?alias=${encodeURIComponent(requestedAlias)}`,
       );
       setAliasStatus(res.available ? "available" : "taken");
     } catch (err) {

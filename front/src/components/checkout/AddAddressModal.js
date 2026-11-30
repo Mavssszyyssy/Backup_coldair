@@ -1,6 +1,7 @@
 import SearchableSelect from "../common/SearchableSelect";
 import { useEffect, useId, useState } from 'react';
-import { psgcRegions, psgcProvinces, psgcLocalities, psgcBarangays, resolveSavedAddressCodes } from '../../domain/location/psgcAddressService';
+import { resolveSavedAddressCodes } from '../../domain/location/psgcAddressService';
+import { useAddressOptions } from '../../domain/location/useAddressOptions';
 import {
   getSuggestedPostalCode,
   validatePostalCodeForAddress,
@@ -66,38 +67,12 @@ function AddAddressModal({
   });
   
   const [serverMessage, setServerMessage] = useState('');
-  const [regionsLoaded, setRegionsLoaded] = useState([]);
-  const [provincesLoaded, setProvincesLoaded] = useState([]);
-  const [citiesLoaded, setCitiesLoaded] = useState([]);
-  const [barangaysLoaded, setBarangaysLoaded] = useState([]);
-  const regions = includeSavedLocation(regionsLoaded, address.region);
-  const provinces = includeSavedLocation(provincesLoaded, address.province);
-  const cities = includeSavedLocation(citiesLoaded, address.city);
-  const barangays = includeSavedLocation(barangaysLoaded, address.barangay);
+  const addressOptions = useAddressOptions(address);
+  const regions = includeSavedLocation(addressOptions.regions, address.region);
+  const provinces = includeSavedLocation(addressOptions.provinces, address.province);
+  const cities = includeSavedLocation(addressOptions.cities, address.city);
+  const barangays = includeSavedLocation(addressOptions.barangays, address.barangay);
 
-  useEffect(() => {
-    let active = true;
-    psgcRegions().then((items) => { if (active) setRegionsLoaded(items); });
-    return () => { active = false; };
-  }, []);
-  useEffect(() => {
-    let active = true;
-    setProvincesLoaded([]);
-    if (address.region) psgcProvinces(address.regionCode, address.region).then((items) => { if (active) setProvincesLoaded(items); });
-    return () => { active = false; };
-  }, [address.region, address.regionCode]);
-  useEffect(() => {
-    let active = true;
-    setCitiesLoaded([]);
-    if (address.province) psgcLocalities(address.provinceCode, address.regionCode, address.region, address.province).then((items) => { if (active) setCitiesLoaded(items); });
-    return () => { active = false; };
-  }, [address.province, address.provinceCode, address.region, address.regionCode]);
-  useEffect(() => {
-    let active = true;
-    setBarangaysLoaded([]);
-    if (address.city) psgcBarangays(address.municipalityCode, address.region, address.province, address.city).then((items) => { if (active) setBarangaysLoaded(items); });
-    return () => { active = false; };
-  }, [address.city, address.municipalityCode, address.region, address.province]);
   useEffect(() => {
     if (!initialAddress || (initialAddress.regionCode && initialAddress.provinceCode && initialAddress.municipalityCode)) return undefined;
     let active = true;
