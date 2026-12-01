@@ -60,7 +60,7 @@ test('allows a visible address error to be dismissed or cleared by editing', () 
 test('preserves a valid mobile-saved address and location codes while editing on web', () => {
   const onSave = vi.fn();
   render(<AddAddressModal onClose={vi.fn()} onSave={onSave} initialAddress={{
-    label: 'Home', type: 'home', name: 'Customer', phone: '09123456789',
+    label: 'Home', type: 'home', name: 'Customer', phone: '+63 912-345-6789',
     region: 'National Capital Region', regionCode: '130000000',
     province: 'Metro Manila', provinceCode: 'region:130000000',
     city: 'Taguig', municipalityCode: '137607000',
@@ -71,7 +71,7 @@ test('preserves a valid mobile-saved address and location codes while editing on
   expect(screen.getByDisplayValue('Central Signal Village')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save Address' }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-    regionCode: '130000000', provinceCode: 'region:130000000',
+    phone: '09123456789', regionCode: '130000000', provinceCode: 'region:130000000',
     municipalityCode: '137607000', submunicipalityCode: '137607005',
   }));
 });
@@ -113,11 +113,11 @@ test('rejects an overlong phone paste instead of silently truncating it', () => 
   }} />);
 
   const phone = screen.getByRole('textbox', { name: /Phone Number/ });
-  expect(phone).toHaveAttribute('maxlength', '20');
+  expect(phone).toHaveAttribute('maxlength', '32');
   fireEvent.change(phone, { target: { value: '091234567891234' } });
   expect(phone).toHaveValue('091234567891234');
   fireEvent.click(screen.getByRole('button', { name: 'Save Address' }));
 
-  expect(screen.getByRole('alert')).toHaveTextContent('Phone number must be a valid PH mobile format');
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a Philippine mobile number');
   expect(onSave).not.toHaveBeenCalled();
 });

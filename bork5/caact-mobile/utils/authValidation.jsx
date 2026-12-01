@@ -35,6 +35,12 @@ export function canonicalizePhMobile(value = "") {
   return digits;
 }
 
+export function resolveDeliveryPhone(addressPhone, accountPhone) {
+  const savedPhone = String(addressPhone ?? "").trim();
+  if (savedPhone) return canonicalizePhMobile(savedPhone) || savedPhone;
+  return validatePhone(accountPhone) ? "" : canonicalizePhMobile(accountPhone);
+}
+
 export function sanitizePhMobileInput(value = "") {
   // Preserve pasted formatting and every digit. Validate before canonicalizing
   // on submission, so an overlong number cannot silently become another number.

@@ -7,11 +7,9 @@ import {
   validatePostalCodeForAddress,
 } from '../../domain/location/postalCodeValidation';
 import { translateText } from '../../utils/customerI18n';
+import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, validateDeliveryPhone } from '../../utils/phMobileValidation';
 import './AddAddressModal.css';
 
-// Keep all entered digits so an overlong paste is rejected instead of silently
-// becoming a different, apparently valid phone number.
-const sanitizePhone = (value) => String(value || '').replace(/\D/g, '');
 const includeSavedLocation = (options, savedValue) =>
   savedValue && !options.some((item) => item.name === savedValue) ? [{ name: savedValue, code: '' }, ...options] : options;
 
@@ -23,12 +21,8 @@ const validateAddress = (address) => {
   if (!address.barangay?.trim()) errors.push('Barangay is required.');
   if (!address.street?.trim()) errors.push('Street address is required.');
   if (!address.city?.trim()) errors.push('City is required.');
-  if (!address.phone?.trim()) errors.push('Phone number is required.');
-
-  const phoneDigits = sanitizePhone(address.phone || '');
-  if (phoneDigits && !/^09\d{9}$/.test(phoneDigits)) {
-    errors.push('Phone number must be a valid PH mobile format (09XXXXXXXXX).');
-  }
+  const phoneError = validateDeliveryPhone(address.phone);
+  if (phoneError) errors.push(phoneError);
 
   const postalCodeError = validatePostalCodeForAddress(address);
   if (postalCodeError) errors.push(postalCodeError);
@@ -110,7 +104,7 @@ function AddAddressModal({
       street: address.street.trim(),
       city: address.city.trim(),
       postalCode: address.postalCode.trim(),
-      phone: sanitizePhone(address.phone)
+      phone: address.phone.trim()
     };
     const errors = validateAddress(normalized);
     if (errors.length > 0) {
@@ -120,7 +114,7 @@ function AddAddressModal({
     
     // Clear messages before submission; onSave will handle backend errors
     setServerMessage('');
-    onSave(normalized);
+    onSave({ ...normalized, phone: canonicalizePhMobile(normalized.phone) });
   };
 
   return (
@@ -271,9 +265,9 @@ function AddAddressModal({
                 type="tel"
                 placeholder="09XXXXXXXXX"
                 value={address.phone}
-                inputMode="numeric"
-                maxLength={20}
-                onChange={(e) => setAddressField('phone', sanitizePhone(e.target.value))}
+                autoComplete="tel"
+                maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH}
+                onChange={(e) => setAddressField('phone', e.target.value)}
               />
             </div>
           </div>

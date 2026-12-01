@@ -23,11 +23,9 @@ import {
   formatPeso,
   resolveConfiguredInventoryBranch,
 } from "../../services/ecommerceService";
-import { validatePhone } from "../../utils/authValidation";
-import { validatePostalCodeForAddress } from "../../services/postalCodeValidation";
 import { formatCartModel } from "../../services/cartDisplayService";
 import { subscribeBackendRecovery } from "../../services/backendConnectionState";
-import { checkoutFingerprint, getSavedDeliveryAddress, validateBranchCart } from "../../services/checkoutAddressSelection";
+import { checkoutFingerprint, getCheckoutAddressIssue, getSavedDeliveryAddress, validateBranchCart } from "../../services/checkoutAddressSelection";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
 
 const EMPTY_ADDRESS = {};
@@ -147,14 +145,11 @@ function Checkout({ addressId, buyNowProductId }) {
   useEffect(() => {
     if (current && selectedAddressId && String(address.id || address._id || "") !== selectedAddressId) setSelectedAddressId("");
   }, [current, selectedAddressId, address]);
-  const addressIssue = useMemo(() => {
-    if (address === EMPTY_ADDRESS) return "Please add a delivery address to continue.";
-    const missingField = ["region", "province", "city", "barangay", "street"]
-      .some((field) => !String(address?.[field] || "").trim());
-    if (missingField) return "Complete the region, province, city, barangay, and street address.";
-    const phoneError = address?.phone ? validatePhone(address.phone) : "Phone number is required.";
-    return phoneError || validatePostalCodeForAddress(address);
-  }, [address]);
+  const addressIssue = getCheckoutAddressIssue(address === EMPTY_ADDRESS ? null : address);
+  const openSelectedAddressEditor = (savedAddress) => {
+    const id = String(savedAddress?._id || savedAddress?.id || "");
+    router.push({ pathname: "/customer/settings", params: id ? { editAddress: id } : { addAddress: "1" } });
+  };
   const checkoutTotals = useMemo(() => calculateCheckoutTotals(checkoutItems, inventoryBranch), [checkoutItems, inventoryBranch]);
 
   useEffect(() => {
@@ -280,35 +275,30 @@ function Checkout({ addressId, buyNowProductId }) {
     // can be an earlier session snapshot after a profile update.
     let checkoutUser = current;
     try {
-      const latestSession = await me(token);
+      const latestSession = await me(token, { fresh: true });
       if (latestSession.success && latestSession.user) {
         checkoutUser = latestSession.user;
       }
     } catch (_error) {
       // The current session remains a safe fallback if the refresh is unavailable.
     }
-    const selectedSavedAddress = selectedAddressId
-      ? checkoutUser?.addresses?.find((item) => String(item.id || item._id) === String(selectedAddressId))
-      : null;
-    if (selectedAddressId && !selectedSavedAddress) {
+    const shownAddressId = String(address.id || address._id || "");
+    const checkoutAddress = getSavedDeliveryAddress(checkoutUser, shownAddressId);
+    if (shownAddressId && String(checkoutAddress?.id || checkoutAddress?._id || "") !== shownAddressId) {
       setSubmitting(false);
       setCheckoutMessage("");
       return Alert.alert(t("Address changed"), t("That saved address is no longer available. Select another delivery address for this order."));
     }
-    const checkoutAddress = getSavedDeliveryAddress(checkoutUser, selectedAddressId) || EMPTY_ADDRESS;
-    const missingAddressField = ["region", "province", "city", "barangay", "street"]
-      .some((field) => !String(checkoutAddress?.[field] || "").trim());
-    const phoneError = checkoutAddress?.phone ? validatePhone(checkoutAddress.phone) : "Phone number is required.";
-    const postalCodeError = validatePostalCodeForAddress(checkoutAddress);
-    if (missingAddressField || phoneError || postalCodeError) {
+    const latestAddressIssue = getCheckoutAddressIssue(checkoutAddress);
+    if (latestAddressIssue) {
       setSubmitting(false);
       setCheckoutMessage("");
       return Alert.alert(
         t("Complete delivery address"),
-        localizeIssue(phoneError || postalCodeError || "Choose Region, Province, City/Municipality, Barangay, and Street in Account before checking out."),
+        localizeIssue(latestAddressIssue),
         [
           { text: t("Cancel"), style: "cancel" },
-          { text: t("Open Account"), onPress: () => router.push("/customer/settings") },
+          { text: t(checkoutAddress ? "Edit delivery address" : "Add delivery address"), onPress: () => openSelectedAddressEditor(checkoutAddress) },
         ],
       );
     }
@@ -482,6 +472,9 @@ function Checkout({ addressId, buyNowProductId }) {
               <BoutiqueText color={BQ_COLORS.inkMuted}>
                 {[address.street, address.barangay, address.city, address.province, address.postalCode].filter(Boolean).join(", ") || t("No saved address")}
               </BoutiqueText>
+              {address.phone ? (
+                <BoutiqueText variant="caption" color={BQ_COLORS.inkMuted}>{t("Delivery mobile number")} · {address.phone}</BoutiqueText>
+              ) : null}
               <BoutiqueText variant="caption" color={addressIssue || !inventoryBranch ? BQ_COLORS.danger : BQ_COLORS.success}>
                 {addressIssue
                   ? `${t("Address needs review")}: ${localizeIssue(addressIssue)}`
@@ -577,9 +570,9 @@ function Checkout({ addressId, buyNowProductId }) {
               {checkoutMessage ? <BoutiqueText align="center" color={BQ_COLORS.inkMuted}>{t(checkoutMessage)}</BoutiqueText> : null}
               {addressIssue || !inventoryBranch ? (
                 <BoutiqueButton
-                  title={t(checkingBranch ? "Checking delivery branch…" : "Choose a serviceable delivery address")}
-                  disabled={submitting || checkingBranch}
-                  fullWidth onPress={openAddressChooser}
+                  title={t(addressIssue && address !== EMPTY_ADDRESS ? "Edit delivery address" : checkingBranch ? "Checking delivery branch…" : "Choose a serviceable delivery address")}
+                  disabled={submitting || (!addressIssue && checkingBranch)}
+                  fullWidth onPress={addressIssue && address !== EMPTY_ADDRESS ? () => openSelectedAddressEditor(address) : openAddressChooser}
                 />
               ) : (
                 <BoutiqueButton title={submitting ? (paymentMethod === "cod" ? t("Submitting order...") : t("Connecting...")) : paymentMethod === "cod" ? t("Place order") : t("Continue to payment")} disabled={submitting || stockIssues.length > 0} fullWidth onPress={() => void submitOrder()} />

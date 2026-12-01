@@ -24,7 +24,8 @@ import {
   getPhilippineRegions,
   getProvincesByRegion,
 } from "../../../../services/philippineAddressService";
-import { validateRequired } from "../../../../utils/authValidation";
+import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, validatePhone, validateRequired } from "../../../../utils/authValidation";
+import { getSuggestedPostalCode, validatePostalCodeForAddress } from "../../../../services/postalCodeValidation";
 import { hasAllLegalConsents, LEGAL_VERSION } from "../../../../services/legalConsent";
 import { useRegistrationDraft } from "../../../../context/RegistrationDraftContext";
 import { useUserContext } from "../../../../context/UserContext";
@@ -46,6 +47,8 @@ export default function SignUpStep3() {
     submunicipality: draft.address.submunicipality || "",
     submunicipalityCode: draft.address.submunicipalityCode || "",
     thoroughfare: draft.address.thoroughfare || "",
+    phone: draft.address.phone || "",
+    postalCode: draft.address.postalCode || "",
     propertyBlockLot: draft.address.propertyBlockLot || "",
     apartmentUnit: draft.address.apartmentUnit || "",
     landmark: draft.address.landmark || "",
@@ -143,6 +146,7 @@ export default function SignUpStep3() {
       ...prev,
       region: item.name,
       regionCode: item.code,
+      postalCode: "",
       province: "",
       provinceCode: "",
       municipality: "",
@@ -156,6 +160,7 @@ export default function SignUpStep3() {
       province: "",
       municipality: "",
       submunicipality: "",
+      postalCode: "",
     }));
   };
 
@@ -164,6 +169,7 @@ export default function SignUpStep3() {
       ...prev,
       province: item.name,
       provinceCode: item.code,
+      postalCode: "",
       municipality: "",
       municipalityCode: "",
       submunicipality: "",
@@ -174,6 +180,7 @@ export default function SignUpStep3() {
       province: "",
       municipality: "",
       submunicipality: "",
+      postalCode: "",
     }));
   };
 
@@ -182,10 +189,11 @@ export default function SignUpStep3() {
       ...prev,
       municipality: item.name,
       municipalityCode: item.code,
+      postalCode: getSuggestedPostalCode({ ...prev, city: item.name }),
       submunicipality: "",
       submunicipalityCode: "",
     }));
-    setErrors((prev) => ({ ...prev, municipality: "", submunicipality: "" }));
+    setErrors((prev) => ({ ...prev, municipality: "", submunicipality: "", postalCode: "" }));
   };
 
   const handleBarangaySelect = (item) => {
@@ -267,6 +275,10 @@ export default function SignUpStep3() {
         const error = validateRequired(form[field], label);
         if (error) nextErrors[field] = t(error);
       });
+      const phoneError = validatePhone(form.phone);
+      if (phoneError) nextErrors.phone = t(phoneError);
+      const postalCodeError = validatePostalCodeForAddress({ ...form, city: form.municipality });
+      if (postalCodeError) nextErrors.postalCode = t(postalCodeError);
       const combinedStreet = [form.apartmentUnit, form.propertyBlockLot, form.thoroughfare]
         .map(value => value.trim()).filter(Boolean).join(", ");
       if (!nextErrors.thoroughfare && combinedStreet.length > 180) {
@@ -298,7 +310,8 @@ export default function SignUpStep3() {
         province: address.province, provinceCode: address.provinceCode,
         city: address.municipality, municipalityCode: address.municipalityCode,
         barangay: address.submunicipality, submunicipalityCode: address.submunicipalityCode,
-        street: addressStreet, postalCode: "",
+        street: addressStreet, postalCode: form.postalCode.trim(),
+        phone: canonicalizePhMobile(form.phone),
       },
       source: "manual",
     };
@@ -354,7 +367,7 @@ export default function SignUpStep3() {
             </Text>
           </View>
           <BottomSheetSelect translate={t}
-            label={t("Region (optional)")}
+            label={t("Region")}
             value={form.region}
             placeholder={t("Select region")}
             items={regions}
@@ -364,7 +377,7 @@ export default function SignUpStep3() {
             onSelect={handleRegionSelect}
           />
           <BottomSheetSelect translate={t}
-            label={t("Province (optional)")}
+            label={t("Province")}
             value={form.province}
             placeholder={t("Select province")}
             items={provinces}
@@ -375,7 +388,7 @@ export default function SignUpStep3() {
             onSelect={handleProvinceSelect}
           />
           <BottomSheetSelect translate={t}
-            label={t("City or municipality (optional)")}
+            label={t("City or municipality")}
             value={form.municipality}
             placeholder={t("City or municipality")}
             items={localities}
@@ -386,7 +399,7 @@ export default function SignUpStep3() {
             onSelect={handleMunicipalitySelect}
           />
           <BottomSheetSelect translate={t}
-            label={t("Barangay or district (optional)")}
+            label={t("Barangay or district")}
             value={form.submunicipality}
             placeholder={t("Barangay or district")}
             items={barangays}
@@ -402,11 +415,30 @@ export default function SignUpStep3() {
           />
           <TextField
             maxLength={180}
-            label={t("Street address (optional)")}
+            label={t("Street address")}
             value={form.thoroughfare}
             onChangeText={(value) => updateField("thoroughfare", value)}
             placeholder={t("Street name")}
             error={errors.thoroughfare}
+          />
+          <TextField
+            label={t("Delivery mobile number")}
+            maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH}
+            value={form.phone}
+            onChangeText={(value) => updateField("phone", value)}
+            keyboardType="phone-pad"
+            placeholder="09XXXXXXXXX"
+            error={errors.phone}
+            showKeyboardDone
+          />
+          <TextField
+            label={t("ZIP code")}
+            maxLength={4}
+            value={form.postalCode}
+            onChangeText={(value) => updateField("postalCode", value.replace(/\D/g, ""))}
+            keyboardType="number-pad"
+            error={errors.postalCode}
+            showKeyboardDone
           />
           <TextField
             maxLength={80}

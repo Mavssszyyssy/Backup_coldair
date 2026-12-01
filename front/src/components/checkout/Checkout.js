@@ -9,6 +9,7 @@ import { useUser } from "../../context/UserContext";
 import { isFilipino, translateText } from "../../utils/customerI18n";
 import { resolveConfiguredBranch } from "../../domain/branches/branchRouting";
 import { validatePostalCodeForAddress } from "../../domain/location/postalCodeValidation";
+import { canonicalizePhMobile, validateDeliveryPhone } from "../../utils/phMobileValidation";
 import { consumePostRegistrationCheckoutIntent } from "../../domain/checkout/postRegistrationIntent";
 import { buildCustomerOrder } from "../../domain/purchase/buildCustomerOrder";
 import { computePurchaseTotals } from "../../domain/purchase/computePurchaseTotals";
@@ -77,18 +78,13 @@ const clearCheckoutIdempotencyKey = (storageKey) => {
   }
 };
 
-const isValidCheckoutAddress = (address) => {
-  if (!address) return false;
-  const hasRequired =
-    address.name?.trim() &&
-    address.street?.trim() &&
-    address.city?.trim() &&
-    address.phone?.trim();
-  if (!hasRequired) return false;
-  const phoneDigits = String(address.phone || "").replace(/\D/g, "");
-  if (!/^09\d{9}$/.test(phoneDigits)) return false;
-  if (validatePostalCodeForAddress(address)) return false;
-  return true;
+const getAddressIssue = (address) => {
+  if (!address) return "";
+  if (!address.name.trim()) return "Recipient name is required.";
+  if (["region", "province", "city", "barangay", "street"].some((field) => !address[field].trim())) {
+    return "Complete the region, province, city, barangay, and street address.";
+  }
+  return validateDeliveryPhone(address.phone) || validatePostalCodeForAddress(address);
 };
 
 const normalizeAddress = (address = {}) => ({
@@ -97,12 +93,16 @@ const normalizeAddress = (address = {}) => ({
   type: String(address.type || "other"),
   name: String(address.name || ""),
   region: String(address.region || ""),
+  regionCode: String(address.regionCode || ""),
   province: String(address.province || ""),
+  provinceCode: String(address.provinceCode || ""),
   barangay: String(address.barangay || ""),
+  submunicipalityCode: String(address.submunicipalityCode || ""),
   street: String(address.street || ""),
   city: String(address.city || ""),
+  municipalityCode: String(address.municipalityCode || ""),
   postalCode: String(address.postalCode || ""),
-  phone: String(address.phone || ""),
+  phone: canonicalizePhMobile(address.phone) || String(address.phone || "").trim(),
   isDefault: Boolean(address.isDefault),
 });
 
@@ -137,6 +137,7 @@ function CheckoutForm({ buyNowItem }) {
   const t = useCallback((value) => translateText(value, currentLanguage), [currentLanguage]);
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
+  const addressIssue = getAddressIssue(selectedAddress);
   const [selectedPayment, setSelectedPayment] = useState("cod");
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
@@ -344,10 +345,11 @@ function CheckoutForm({ buyNowItem }) {
       void alertDialog(t("Unable to load delivery addresses. Please try again."));
       return null;
     }
-    const latestSelectedAddress = findBestSelectedAddress(
-      latestAddresses,
-      selectedAddress?.id || "",
-    );
+    if (selectedAddress?.id && !latestAddresses.some((address) => address.id === selectedAddress.id)) {
+      void alertDialog(t("That saved address is no longer available. Select another delivery address for this order."));
+      return null;
+    }
+    const latestSelectedAddress = findBestSelectedAddress(latestAddresses, selectedAddress?.id);
     if (latestSelectedAddress) return latestSelectedAddress;
     setEditingAddress(null);
     setShowAddressModal(true);
@@ -460,6 +462,12 @@ function CheckoutForm({ buyNowItem }) {
     // React state is asynchronous and can still hold the old, empty address.
     const checkoutAddress = await ensureHasAddressBeforeCheckout();
     if (!checkoutAddress) return;
+    const issue = getAddressIssue(checkoutAddress);
+    if (issue) {
+      setEditingAddress(checkoutAddress);
+      setShowAddressModal(true);
+      return;
+    }
     try {
       const confirmedBranch = await resolveAddressBranch(checkoutAddress);
       if (!confirmedBranch) {
@@ -490,13 +498,6 @@ function CheckoutForm({ buyNowItem }) {
       }
     } catch (error) {
       alert(error.message || t("Unable to determine the service branch. Please try again."));
-      return;
-    }
-
-    if (!isValidCheckoutAddress(checkoutAddress)) {
-      alert(
-        t("Please provide a valid address. Phone must be 11 digits (09XXXXXXXXX) and ZIP code must be 4 digits."),
-      );
       return;
     }
 
@@ -723,6 +724,7 @@ function CheckoutForm({ buyNowItem }) {
             <DeliveryAddress
               addresses={addresses}
               selectedAddress={selectedAddress}
+              addressIssue={addressIssue}
               onSelectAddress={(address) => { setSelectedAddress(address); setChooseAddress(false); }}
               sectionRef={addressSectionRef}
               chooseAddress={chooseAddress}
@@ -800,9 +802,13 @@ function CheckoutForm({ buyNowItem }) {
             stockIssues={stockIssues}
             stockCheckedAt={stockCheckedAt}
             isProcessing={isProcessingPayment}
-            deliveryUnavailable={!selectedAddress || Boolean(branchError) || !assignedBranch}
-            checkingDelivery={checkingBranch}
-            onChooseAddress={openAddressChooser}
+            deliveryUnavailable={!selectedAddress || Boolean(addressIssue || branchError) || !assignedBranch}
+            deliveryActionLabel={addressIssue ? "Edit Address" : undefined}
+            checkingDelivery={checkingBranch && !addressIssue}
+            onChooseAddress={addressIssue ? () => {
+              setEditingAddress(selectedAddress);
+              setShowAddressModal(true);
+            } : openAddressChooser}
           />
         </BoutiqueBox>
       </BoutiqueBox>

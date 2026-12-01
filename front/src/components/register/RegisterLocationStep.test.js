@@ -24,7 +24,7 @@ it('validates and saves a manually entered location with directory codes', async
   fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
   const alert = screen.getByRole('alert');
   expect(alert).toHaveClass('persistent-error-notice');
-  expect(alert).toHaveTextContent('City and Street Address are required.');
+  expect(alert).toHaveTextContent('Complete the region, province, city, barangay, and street address.');
   const selects = screen.getAllByRole('combobox');
   const choices = ['National Capital Region (NCR)', 'Metro Manila', 'City of Parañaque', 'Santo Niño'];
   for (const [index, name] of choices.entries()) {
@@ -34,6 +34,15 @@ it('validates and saves a manually entered location with directory codes', async
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText('House No., Building, Street'), { target: { value: '539 Test Street' } });
   fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Phone number is required.');
+  const phone = screen.getByLabelText('Delivery mobile number');
+  fireEvent.change(phone, { target: { value: 'abc09123456789' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a Philippine mobile number');
+  expect(onFieldChange).not.toHaveBeenCalled();
+  fireEvent.change(phone, { target: { value: '+63 912-345-6789' } });
+  fireEvent.change(screen.getByLabelText('ZIP Code'), { target: { value: '1700' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
   expect(onFieldChange).toHaveBeenCalledWith('locations', [expect.objectContaining({
     source: 'manual',
     address: {
@@ -41,7 +50,7 @@ it('validates and saves a manually entered location with directory codes', async
       province: choices[1], provinceCode: 'region:130000000',
       city: choices[2], municipalityCode: '137604000',
       barangay: choices[3], submunicipalityCode: '137604005',
-      street: '539 Test Street',
+      street: '539 Test Street', phone: '09123456789', postalCode: '1700',
     },
     coordinates: expect.objectContaining({ latitude: null, longitude: null }),
   })]);

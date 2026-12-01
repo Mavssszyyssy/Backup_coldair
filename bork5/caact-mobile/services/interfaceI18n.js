@@ -2776,6 +2776,7 @@ const FILIPINO = {
   "Home, office, etc.": "Bahay, opisina, atbp.",
   "Recipient name": "Pangalan ng tatanggap",
   "Mobile number": "Numero ng mobile",
+  "Delivery mobile number": "Numero ng mobile para sa paghahatid",
   "Select region": "Pumili ng rehiyon",
   "Select province": "Pumili ng probinsya",
   "City or municipality": "Lungsod o munisipalidad",

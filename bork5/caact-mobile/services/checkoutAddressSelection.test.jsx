@@ -1,4 +1,4 @@
-import { checkoutFingerprint, getSavedDeliveryAddress, validateBranchCart } from './checkoutAddressSelection';
+import { checkoutFingerprint, getCheckoutAddressIssue, getSavedDeliveryAddress, validateBranchCart } from './checkoutAddressSelection';
 
 const user = { addresses: [
   { id: 'a', street: 'Default Street', city: 'Malolos', province: 'Bulacan', isDefault: true },
@@ -11,6 +11,17 @@ test('checkout selection uses a saved address for this order without changing ac
   expect(user.addresses[0].isDefault).toBe(true);
   expect(user.addresses[1].isDefault).toBe(false);
   expect(getSavedDeliveryAddress(user).street).toBe('Default Street');
+});
+
+test('checkout validates the resolved delivery contact without substituting for an invalid saved number', () => {
+  const legacy = { ...user.addresses[1], name: 'Recipient', region: 'CALABARZON', barangay: 'Molino I', postalCode: '4102' };
+  const profile = { phone: '+63 912-345-6789', addresses: [legacy] };
+  expect(getCheckoutAddressIssue(getSavedDeliveryAddress(profile))).toBe('');
+  expect(getSavedDeliveryAddress(profile).phone).toBe('09123456789');
+  const explicit = { ...profile, addresses: [{ ...legacy, phone: '+63 918-234-5678' }] };
+  expect(getSavedDeliveryAddress(explicit).phone).toBe('09182345678');
+  const invalid = { ...profile, addresses: [{ ...legacy, phone: 'abc09123456789' }] };
+  expect(getCheckoutAddressIssue(getSavedDeliveryAddress(invalid))).toMatch(/enter a Philippine mobile number/i);
 });
 
 test('changing the selected order address changes the idempotency fingerprint', () => {

@@ -6,6 +6,8 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useState } from "react";
+import { getSuggestedPostalCode, validatePostalCodeForAddress } from "../../domain/location/postalCodeValidation";
+import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, validateDeliveryPhone } from "../../utils/phMobileValidation";
 import { useAddressOptions } from "../../domain/location/useAddressOptions";
 import BoutiqueBox from "../common/boutique/BoutiqueBox";
 import BoutiqueButton from "../common/boutique/BoutiqueButton";
@@ -30,6 +32,8 @@ const INITIAL_ADDRESS = {
   city: "",
   barangay: "",
   street: "",
+  phone: "",
+  postalCode: "",
 };
 
 const INITIAL_LOCATION = {
@@ -73,16 +77,23 @@ export default function RegisterLocationStep({
         address[name] = "";
         address[code] = "";
       }
+      if (level < 3) address.postalCode = getSuggestedPostalCode(address);
     }
     setCurrentLoc({ ...currentLoc, address });
   };
 
   const addLocation = () => {
-    if (!currentLoc.address.city || !currentLoc.address.street) {
-      setError("City and Street Address are required.");
+    const address = { ...currentLoc.address, street: currentLoc.address.street.trim() };
+    if (["region", "province", "city", "barangay", "street"].some((field) => !address[field])) {
+      setError("Complete the region, province, city, barangay, and street address.");
       return;
     }
-    const updated = [...locations, { ...currentLoc }];
+    const issue = validateDeliveryPhone(address.phone) || validatePostalCodeForAddress(address);
+    if (issue) {
+      setError(issue);
+      return;
+    }
+    const updated = [...locations, { ...currentLoc, address: { ...address, phone: canonicalizePhMobile(address.phone) } }];
     onFieldChange("locations", updated);
     setCurrentLoc({ ...INITIAL_LOCATION });
     setShowAddForm(false);
@@ -159,7 +170,7 @@ export default function RegisterLocationStep({
                     color={BQ_COLORS.inkMuted}
                     className="bq-loc-item-street"
                   >
-                    {loc.address.street}
+                    {[loc.address.street, loc.address.postalCode, loc.address.phone].filter(Boolean).join(" · ")}
                   </BoutiqueText>
                 </BoutiqueBox>
               </BoutiqueBox>
@@ -237,6 +248,23 @@ export default function RegisterLocationStep({
               disabled={!currentLoc.address.city}
               options={barangays.map(({ name }) => ({ value: name, label: name }))}
               placeholder={t("Select Barangay")}
+            />
+            <BoutiqueInput
+              label={t("Delivery mobile number")}
+              type="tel"
+              autoComplete="tel"
+              placeholder="09XXXXXXXXX"
+              maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH}
+              value={currentLoc.address.phone}
+              onChange={(e) => updateField("phone", e.target.value)}
+            />
+            <BoutiqueInput
+              label={t("ZIP Code")}
+              autoComplete="postal-code"
+              inputMode="numeric"
+              maxLength={4}
+              value={currentLoc.address.postalCode}
+              onChange={(e) => updateField("postalCode", e.target.value.replace(/\D/g, ""))}
             />
             <BoutiqueBox style={{ gridColumn: "span 2" }}>
               <BoutiqueInput

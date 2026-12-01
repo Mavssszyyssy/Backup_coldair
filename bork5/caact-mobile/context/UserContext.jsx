@@ -400,7 +400,7 @@ export function UserProvider({ children }) {
   const refreshCurrentUser = async () => {
     if (!token) return { success: false, error: "Please sign in again." };
     try {
-      const result = await api.me(token);
+      const result = await api.me(token, { fresh: true });
       if (!result.success || !result.user) {
         return { success: false, error: result.error || "Unable to refresh your account." };
       }
@@ -483,9 +483,9 @@ export function UserProvider({ children }) {
         ? await api.updateAddress(token, addressId, address)
         : await api.addAddress(token, address);
       if (!result.success) return result;
-        setCurrent((previous) => normalizeUser({ ...previous, addresses: result.addresses }));
+      setCurrent((previous) => normalizeUser({ ...previous, addresses: result.addresses }));
       const refreshed = await refreshCurrentUser();
-        return { success: true, user: refreshed.success ? refreshed.user : null };
+      return { success: true, user: refreshed.success ? refreshed.user : null };
     } catch (error) {
       return { success: false, error: error?.message || "Unable to save the delivery address." };
     }

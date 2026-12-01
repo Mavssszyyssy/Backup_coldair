@@ -25,7 +25,7 @@ vi.mock("../common/boutique/BoutiqueFooter", () => ({ default: () => null }));
 const address = {
   id: "a1", label: "Home", name: "Test Customer", street: "Test street",
   city: "Bacoor", barangay: "Molino I", province: "Cavite", region: "CALABARZON",
-  postalCode: "4102", phone: "09123456789", isDefault: true,
+  postalCode: "4102", phone: "+63 912-345-6789", isDefault: true,
 };
 
 const renderCheckout = async (payment, orderError = null, buyNowItem = null) => {
@@ -56,6 +56,8 @@ const renderCheckout = async (payment, orderError = null, buyNowItem = null) => 
   await waitFor(() => expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Place order" }));
   await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("/orders", expect.objectContaining({ method: "POST" })));
+  const [, orderRequest] = apiRequest.mock.calls.find(([path]) => path === "/orders");
+  expect(JSON.parse(orderRequest.body)).toMatchObject({ addressId: "a1", address: { phone: "09123456789" } });
 };
 
 beforeEach(() => {

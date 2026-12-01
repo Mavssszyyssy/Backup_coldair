@@ -24,10 +24,10 @@ jest.mock("./api", () => ({
   getEmailDomainPolicy: () => Promise.resolve({ success: true, activeDomains: null }),
 }));
 jest.mock("./philippineAddressService", () => ({
-  getPhilippineRegions: () => Promise.resolve([]),
-  getProvincesByRegion: () => Promise.resolve([]),
-  getLocalitiesByProvince: () => Promise.resolve([]),
-  getBarangaysByLocality: () => Promise.resolve([]),
+  getPhilippineRegions: () => Promise.resolve([{ name: "CALABARZON", code: "04" }]),
+  getProvincesByRegion: () => Promise.resolve([{ name: "Cavite", code: "0421" }]),
+  getLocalitiesByProvince: () => Promise.resolve([{ name: "Bacoor", code: "042103000" }]),
+  getBarangaysByLocality: () => Promise.resolve([{ name: "Molino I", code: "042103001" }]),
 }));
 
 let updateDraftForTest;
@@ -153,4 +153,33 @@ test("creating with an address requires complete location fields", async () => {
   await fireEvent.press(view.getByText("Save Location"));
   expect(mockRegister).not.toHaveBeenCalled();
   expect(view.getByText("Region is required.")).toBeTruthy();
+});
+
+test("a signup delivery address requires a mobile number and submits a canonical delivery contact", async () => {
+  const view = await renderStep(SignUpStep3);
+  await act(async () => updateDraftForTest({
+    legalConsent: { app: true, service: true, warranty: true, privacy: true },
+    email: "customer@example.com", emailVerified: true, registrationVerificationToken: "email-proof",
+    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "Saffron window orbit trampoline7!",
+  }));
+  for (const [placeholder, option] of [
+    ["Select region", "CALABARZON"], ["Select province", "Cavite"],
+    ["City or municipality", "Bacoor"], ["Barangay or district", "Molino I"],
+  ]) {
+    await fireEvent.press(view.getAllByText(placeholder).at(-1));
+    await fireEvent.press(await view.findByText(option));
+  }
+  await fireEvent.changeText(view.getByPlaceholderText("Street name"), "539 Test Street");
+  await fireEvent.press(view.getByText("Save Location"));
+  expect(view.getByText("Phone number is required.")).toBeTruthy();
+  expect(mockRegister).not.toHaveBeenCalled();
+  await fireEvent.changeText(view.getByLabelText("Delivery mobile number"), "+63 912-345-6789");
+  await fireEvent.changeText(view.getByLabelText("ZIP code"), "4102");
+  await fireEvent.press(view.getByText("Save Location"));
+  await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(expect.objectContaining({
+    phone: "",
+    locations: [expect.objectContaining({ address: expect.objectContaining({
+      city: "Bacoor", phone: "09123456789", postalCode: "4102",
+    }) })],
+  })));
 });

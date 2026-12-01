@@ -30,6 +30,7 @@ import {
 import {
   canonicalizePhMobile,
   sanitizeLocalPhMobileInput,
+  resolveDeliveryPhone,
   validateAccountSuffix,
   validateAccountPassword,
   PERSON_NAME_MAX_LENGTH,
@@ -54,7 +55,7 @@ function blankAddress(user = {}) {
     label: "Home",
     type: "home",
     name: fullName(user),
-    phone: canonicalizePhMobile(user?.phone || ""),
+    phone: resolveDeliveryPhone("", user?.phone),
     region: "",
     regionCode: "",
     province: "",
@@ -77,7 +78,7 @@ function editableAddress(address, user) {
     city: address.city || user?.municipality || "",
     barangay: address.barangay || user?.submunicipality || "",
     street: address.street || "",
-    phone: canonicalizePhMobile(address.phone || user?.phone || ""),
+    phone: resolveDeliveryPhone(address.phone, user?.phone),
     regionCode: address.regionCode || "",
     provinceCode: address.provinceCode || "",
     municipalityCode: address.municipalityCode || "",
@@ -108,7 +109,7 @@ function validateAddressForm(form) {
 
 export default function CustomerSettingsScreen() {
   const router = useRouter();
-  const { addAddress } = useLocalSearchParams();
+  const { addAddress, editAddress } = useLocalSearchParams();
   const openedFromCheckout = useRef(false);
   const { language, t, updateLanguage } = useInterfaceLanguage();
   const [savingLanguage, setSavingLanguage] = useState(false);
@@ -259,13 +260,17 @@ export default function CustomerSettingsScreen() {
     }
   };
   useEffect(() => {
-    if (addAddress !== "1") openedFromCheckout.current = false;
-    if (addAddress === "1" && current && !openedFromCheckout.current) {
-      openedFromCheckout.current = true;
-      router.setParams({ addAddress: "" });
-      void openAddressEditor();
+    if (addAddress !== "1" && !editAddress) openedFromCheckout.current = false;
+    if (!current || openedFromCheckout.current || (addAddress !== "1" && !editAddress)) return;
+    openedFromCheckout.current = true;
+    router.setParams({ addAddress: "", editAddress: "" });
+    const selectedAddress = editAddress ? addresses.find((address) => addressId(address) === editAddress) : null;
+    if (editAddress && !selectedAddress) {
+      Alert.alert(t("Address changed"), t("That saved address is no longer available. Select another delivery address for this order."));
+      return;
     }
-  }, [addAddress, current, openAddressEditor, router]);
+    void openAddressEditor(selectedAddress);
+  }, [addAddress, editAddress, addresses, current, openAddressEditor, router, t]);
 
   const closeEditor = useCallback(() => {
     Keyboard.dismiss();
@@ -524,7 +529,7 @@ export default function CustomerSettingsScreen() {
         <Section title={t("Address details")}>
           <TextField maxLength={80} translate={t} label={t("Address label")} value={addressForm.label} onChangeText={(value) => updateAddressField("label", value)} placeholder={t("Home, office, etc.")} />
           <TextField maxLength={60} translate={t} label={t("Recipient name")} value={addressForm.name} onChangeText={(value) => updateAddressField("name", value)} error={addressErrors.name} />
-          <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Mobile number")} value={addressForm.phone} onChangeText={(value) => updateAddressField("phone", sanitizeLocalPhMobileInput(value, addressForm.phone))} keyboardType="phone-pad" placeholder="09XXXXXXXXX" error={addressErrors.phone} showKeyboardDone />
+          <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Mobile number")} value={addressForm.phone} onChangeText={(value) => updateAddressField("phone", value)} keyboardType="phone-pad" placeholder="09XXXXXXXXX" error={addressErrors.phone} showKeyboardDone />
           <BottomSheetSelect translate={t} label={t("Region")} value={addressForm.region} placeholder={t("Select region")} items={regions} loading={regionsLoading} error={addressErrors.region} emptyMessage={t("No regions found. Check your connection and try again.")} onSelect={selectRegion} />
           <BottomSheetSelect translate={t} label={t("Province")} value={addressForm.province} placeholder={t("Select province")} items={provinces} loading={provincesLoading} disabled={!addressForm.regionCode} error={addressErrors.province} emptyMessage={t(addressForm.regionCode ? "No provinces found." : "Select a region first.")} onSelect={selectProvince} />
           <BottomSheetSelect translate={t} label={t("City or municipality")} value={addressForm.city} placeholder={t("Select city or municipality")} items={localities} loading={localitiesLoading} disabled={!addressForm.provinceCode} error={addressErrors.city} emptyMessage={t(addressForm.provinceCode ? "No city or municipality matched your search." : "Select a province first.")} onSelect={selectLocality} />

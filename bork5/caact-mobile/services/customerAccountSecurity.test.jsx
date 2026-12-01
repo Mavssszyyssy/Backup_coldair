@@ -13,6 +13,7 @@ const mockConfirmAction = jest.fn();
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockPreventRemove = jest.fn();
+let mockParams;
 const mockCustomer = {
   id: "customer-fixture",
   role: "customer",
@@ -25,7 +26,7 @@ const mockCustomer = {
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace, push: mockPush, setParams: jest.fn() }),
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: (callback) => require("react").useEffect(callback, [callback]),
   usePreventRemove: (...args) => mockPreventRemove(...args),
 }));
@@ -55,6 +56,7 @@ jest.mock("./philippineAddressService", () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = {};
   mockCustomer.addresses = [];
   mockCustomer.phone = "09123456789";
   mockChangePassword.mockResolvedValue({ success: true });
@@ -82,6 +84,19 @@ test("saved address count and eight-address cap leave existing addresses editabl
   await fireEvent.press(screen.getByRole("button", { name: "Address 2" }));
   expect(screen.getByRole("button", { name: "Save Address" })).toBeTruthy();
 }, 10000);
+
+test("the checkout edit link opens the selected address and preserves its recipient phone", async () => {
+  mockCustomer.addresses = [{
+    _id: "recipient-address", name: "Maria Santos", phone: "+63 918-234-5678",
+    street: "Main Street", barangay: "Molino I", city: "Bacoor", province: "Cavite",
+    region: "CALABARZON", regionCode: "04", provinceCode: "0421", municipalityCode: "042103000",
+    postalCode: "4102",
+  }];
+  mockParams = { editAddress: "recipient-address" };
+  await render(<CustomerSettingsScreen />);
+  expect(screen.getByLabelText("Mobile number").props.value).toBe("09182345678");
+  expect(screen.getByRole("button", { name: "Save Address" })).toBeTruthy();
+});
 
 test("customer profile rejects invalid fields without claiming they were saved", async () => {
   await render(<CustomerSettingsScreen />);

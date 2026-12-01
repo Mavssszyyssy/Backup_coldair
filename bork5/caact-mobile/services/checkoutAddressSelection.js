@@ -1,9 +1,23 @@
+import { resolveDeliveryPhone, validatePhone } from "../utils/authValidation";
+import { validatePostalCodeForAddress } from "./postalCodeValidation";
+
 export const getSavedDeliveryAddress = (user = {}, selectedAddressId = "") => {
   const addresses = Array.isArray(user?.addresses) ? user.addresses : [];
   const selected = selectedAddressId
     ? addresses.find((item) => String(item.id || item._id) === String(selectedAddressId))
     : null;
-  return selected || addresses.find((item) => item.isDefault) || addresses[0] || null;
+  const address = selected || addresses.find((item) => item.isDefault) || addresses[0];
+  if (!address) return null;
+  return { ...address, phone: resolveDeliveryPhone(address.phone, user?.phone) };
+};
+
+export const getCheckoutAddressIssue = (address) => {
+  if (!address) return "Please add a delivery address to continue.";
+  if (!String(address.name || "").trim()) return "Recipient name is required.";
+  if (["region", "province", "city", "barangay", "street"].some((field) => !String(address[field] || "").trim())) {
+    return "Complete the region, province, city, barangay, and street address.";
+  }
+  return validatePhone(address.phone) || validatePostalCodeForAddress(address);
 };
 
 export const checkoutFingerprint = ({ cartItems = [], address = {}, paymentMethod = "", customerId = "", branch = "" }) =>

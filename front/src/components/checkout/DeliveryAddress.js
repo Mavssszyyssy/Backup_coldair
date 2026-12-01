@@ -7,6 +7,7 @@ const icons = {}; // BOUTIQUE MIGRATION STUB
 function DeliveryAddress({
   addresses,
   selectedAddress,
+  addressIssue,
   onSelectAddress,
   onAddAddress,
   onEditAddress,
@@ -94,6 +95,7 @@ function DeliveryAddress({
                   <img src={icons.phoneCall} alt="" className="inline-icon" />{" "}
                   {selectedAddress.phone}
                 </p>
+                {addressIssue && <p role="alert">{t(addressIssue)}</p>}
               </div>
 
               <div className="address-actions-row">

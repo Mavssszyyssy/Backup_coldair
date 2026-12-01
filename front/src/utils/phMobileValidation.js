@@ -19,6 +19,26 @@ const VALID_PH_PREFIXES = new Set([
   '0991', '0992', '0993', '0994', '0895', '0896', '0897', '0898'
 ]);
 
+export const FORMATTED_MOBILE_INPUT_MAX_LENGTH = 32;
+
+export function canonicalizePhMobile(value = "") {
+  const text = String(value ?? "").trim();
+  if (!/^\+?[\d\s()-]+$/.test(text)) return text;
+  const digits = text.replace(/\D/g, "");
+  if (text.startsWith("+") && !/^639\d{9}$/.test(digits)) return text;
+  if (/^639\d{9}$/.test(digits)) return `09${digits.slice(3)}`;
+  if (/^9\d{9}$/.test(digits)) return `0${digits}`;
+  return digits;
+}
+
+export function validateDeliveryPhone(value) {
+  if (!String(value ?? "").trim()) return "Phone number is required.";
+  if (!/^09\d{9}$/.test(canonicalizePhMobile(value))) {
+    return "Enter a Philippine mobile number such as 09123456789 or +639123456789. Spaces and dashes are allowed.";
+  }
+  return "";
+}
+
 export function sanitizeLocalPhMobileInput(value = "") {
   return String(value ?? "").replace(/\D/g, "").slice(0, 11);
 }

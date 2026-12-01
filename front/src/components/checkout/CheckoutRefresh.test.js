@@ -36,6 +36,19 @@ it('adding the first address settles without a repeated stock/address request lo
   expect(apiRequest.mock.calls.filter(([path]) => path === '/users/addresses').length).toBe(2);
 });
 
+it('offers the address editor when the selected address has no usable phone', async () => {
+  vi.clearAllMocks();
+  const address = { id: 'a1', name: 'Test', city: 'Bacoor', province: 'Cavite', region: 'CALABARZON', barangay: 'Molino I', street: 'Test street', postalCode: '4102', phone: '', isDefault: true };
+  apiRequest.mockImplementation(async (path) => path === '/users/addresses'
+    ? { addresses: [address] }
+    : { products: [{ id: 'p1', stock: 5 }] });
+  render(<MemoryRouter><Checkout /></MemoryRouter>);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Phone number is required.');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Address' }));
+  expect(screen.getByText('Save edited fixture address')).toBeInTheDocument();
+  expect(apiRequest.mock.calls.some(([path]) => path === '/orders')).toBe(false);
+});
+
 it('confirms a saved delivery-address change only after the update succeeds', async () => {
   vi.clearAllMocks();
   const address = { id: 'a1', label: 'Home', name: 'Test', city: 'Bacoor', province: 'Cavite', region: 'CALABARZON', barangay: 'Molino I', street: 'Test street', postalCode: '4102', phone: '09123456789', isDefault: true };

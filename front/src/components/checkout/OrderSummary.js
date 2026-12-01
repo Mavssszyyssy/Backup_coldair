@@ -48,6 +48,7 @@ function OrderSummary({
   onRemoveItem,
   stockIssues = [],
   deliveryUnavailable = false,
+  deliveryActionLabel = "Choose a serviceable delivery address",
   checkingDelivery = false,
   onChooseAddress,
   stockCheckedAt = "",
@@ -166,7 +167,7 @@ function OrderSummary({
         {checkingDelivery
           ? t("Checking delivery branch…")
           : deliveryUnavailable
-          ? t("Choose a serviceable delivery address")
+          ? t(deliveryActionLabel)
           : hasStockIssues
           ? t("Update cart to continue")
           : isProcessing

@@ -399,9 +399,9 @@ export async function logout(token) {
  * Fetch the current user from a stored token.
  * Returns { success, user } or { success: false }.
  */
-export async function me(token) {
+export async function me(token, { fresh = false } = {}) {
   if (!token) return { success: false, status: 0 };
-  const { ok, status, data } = await get("/auth/me", token);
+  const { ok, status, data } = await get(fresh ? "/auth/me?fresh=true" : "/auth/me", token);
   if (ok) return { success: true, user: data.user || data };
   return {
     success: false,
