@@ -30,11 +30,11 @@ function defaultAliasFromEmail(email) {
 }
 
 function validateAlias(value) {
-  const alias = String(value || "").trim();
+  const alias = String(value || "");
   if (!alias) return "";
-  if (alias.length < 6) return "Username must be at least 6 characters.";
-  if (alias.length > 36) return "Username must not exceed 36 characters.";
   if (!/^[a-zA-Z0-9._-]+$/.test(alias)) return "Username may only use letters, numbers, dot, underscore, and hyphen.";
+  if (alias.length < 6) return "Username must be at least 6 characters.";
+  if (alias.length > 30) return "Username must not exceed 30 characters.";
   return "";
 }
 
@@ -84,6 +84,12 @@ export default function SignUpStep2() {
   };
 
   const checkAlias = async () => {
+    const aliasError = validateAlias(form.alias);
+    if (aliasError) {
+      setErrors((prev) => ({ ...prev, alias: t(aliasError) }));
+      setAliasStatus(null);
+      return false;
+    }
     if (!finalAlias || finalAlias.length < 2) return true;
     setAliasStatus("checking");
     try {
@@ -127,8 +133,8 @@ export default function SignUpStep2() {
 
         <Card>
           <Text style={{ color: COLORS.textSecondary, fontSize: FONT.sm, marginBottom: SPACING.sm }}>{t("Verified email:")} {normalizedEmail}</Text>
-          <TextField label={t("First Name")} value={form.name_first} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${form.name_first?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateField("name_first", String(value || "").replace(/[0-9]/g, ""))} placeholder={t("First name")} error={errors.name_first} />
-          <TextField label={t("Last Name")} value={form.name_last} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${form.name_last?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateField("name_last", String(value || "").replace(/[0-9]/g, ""))} placeholder={t("Last name")} error={errors.name_last} />
+          <TextField label={t("First Name")} value={form.name_first} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${form.name_first?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateField("name_first", value)} placeholder={t("First name")} error={errors.name_first} />
+          <TextField label={t("Last Name")} value={form.name_last} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${form.name_last?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateField("name_last", value)} placeholder={t("Last name")} error={errors.name_last} />
           <TextField label={t("Suffix (optional)")} value={form.suffix} maxLength={12} helperText={`${form.suffix?.length || 0}/12`} onChangeText={(value) => updateField("suffix", value)} placeholder="Jr., Sr., III, etc." error={errors.suffix} />
           <TextField maxLength={30} label={t("Username")} value={form.alias} onChangeText={(value) => updateField("alias", value)} onBlur={checkAlias} placeholder={aliasPlaceholder} error={errors.alias} autoCapitalize="none" />
           {aliasStatus === "checking" ? <Text style={{ color: COLORS.textSecondary, fontSize: FONT.sm }}>{t("Checking username...")}</Text> : null}
@@ -136,9 +142,9 @@ export default function SignUpStep2() {
         </Card>
 
         <Card>
-          <PasswordField label={t("Password")} value={form.password} onChangeText={(value) => updateField("password", value)}
+          <PasswordField label={t("Password")} value={form.password} enforcePolicy onChangeText={(value) => updateField("password", value)}
             error={errors.password} passwordIdentity={passwordIdentity} translate={t} showRequirements />
-          <PasswordField label={t("Confirm Password")} value={form.confirmPassword} onChangeText={(value) => updateField("confirmPassword", value)} error={errors.confirmPassword} />
+          <PasswordField label={t("Confirm Password")} value={form.confirmPassword} enforcePolicy onChangeText={(value) => updateField("confirmPassword", value)} error={errors.confirmPassword} />
         </Card>
       </KeyboardAwareScrollView>
 

@@ -9,6 +9,7 @@ import { useState } from "react";
 import { getSuggestedPostalCode, validatePostalCodeForAddress } from "../../domain/location/postalCodeValidation";
 import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, validateDeliveryPhone } from "../../utils/phMobileValidation";
 import { useAddressOptions } from "../../domain/location/useAddressOptions";
+import { validateHumanText } from "../../domain/textFieldValidation";
 import BoutiqueBox from "../common/boutique/BoutiqueBox";
 import BoutiqueButton from "../common/boutique/BoutiqueButton";
 import BoutiqueGrid from "../common/boutique/BoutiqueGrid";
@@ -88,7 +89,9 @@ export default function RegisterLocationStep({
       setError("Complete the region, province, city, barangay, and street address.");
       return;
     }
-    const issue = validateDeliveryPhone(address.phone) || validatePostalCodeForAddress(address);
+    const issue = validateHumanText(address.street, { max: 180, label: "Street address", kind: "address" })
+      || validateDeliveryPhone(address.phone)
+      || validatePostalCodeForAddress(address);
     if (issue) {
       setError(issue);
       return;
@@ -217,6 +220,7 @@ export default function RegisterLocationStep({
             <BoutiqueInput
               label={t("Region")}
               type="select"
+              searchableControl
               value={currentLoc.address.region}
               onChange={(e) => updateField("region", e.target.value)}
               options={regions.map(({ name }) => ({ value: name, label: name }))}
@@ -225,6 +229,7 @@ export default function RegisterLocationStep({
             <BoutiqueInput
               label={t("Province")}
               type="select"
+              searchableControl
               value={currentLoc.address.province}
               onChange={(e) => updateField("province", e.target.value)}
               disabled={!currentLoc.address.region}
@@ -234,6 +239,7 @@ export default function RegisterLocationStep({
             <BoutiqueInput
               label={t("City / Municipality")}
               type="select"
+              searchableControl
               value={currentLoc.address.city}
               onChange={(e) => updateField("city", e.target.value)}
               disabled={!currentLoc.address.province}
@@ -243,6 +249,7 @@ export default function RegisterLocationStep({
             <BoutiqueInput
               label={t("Barangay")}
               type="select"
+              searchableControl
               value={currentLoc.address.barangay}
               onChange={(e) => updateField("barangay", e.target.value)}
               disabled={!currentLoc.address.city}

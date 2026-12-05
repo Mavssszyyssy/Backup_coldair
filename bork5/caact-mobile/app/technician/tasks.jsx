@@ -24,6 +24,7 @@ import { workOrderRouteFilters } from "../../services/technicianWorkOrderFilters
 import { priorityPresentation, taskPriorityKey } from "../../services/technicianPriority";
 import { workOrderStatusKey, workOrderStatusPresentation } from "../../services/technicianWorkOrderPresentation";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
+import { sanitizeUnsupportedTextInput } from "../../utils/textFieldValidation";
 
 const WORK_FILTERS = [
   { key: "all", label: "All" },
@@ -151,7 +152,7 @@ function FilterSheet({
             <TextInput
               maxLength={160}
               value={searchQuery}
-              onChangeText={onSearchChange}
+              onChangeText={(value) => onSearchChange(sanitizeUnsupportedTextInput(value, searchQuery))}
               placeholder={t("Search customer, task, order, or serial")}
               placeholderTextColor={COLORS.textMuted}
               autoCapitalize="none"

@@ -39,6 +39,33 @@ test("mobile reads the current nationwide directory and refreshes stale lists", 
   }
 });
 
+test("mobile sorts both fresh address caches and offline fallback options A to Z", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockRejectedValue(new Error("Offline"));
+  await AsyncStorage.clear();
+  try {
+    const fallbackRegions = await getPhilippineRegions();
+    expect(fallbackRegions.map((item) => item.name)).toEqual(
+      fallbackRegions.map((item) => item.name).slice().sort((left, right) => left.localeCompare(right, undefined, { sensitivity: "base" })),
+    );
+
+    global.fetch.mockClear();
+    await AsyncStorage.setItem("psgc_provinces_v3_test", JSON.stringify({
+      savedAt: Date.now(),
+      items: [
+        { code: "z", name: "Zulu Province", displayName: "Zulu Province" },
+        { code: "a", name: "Alpha Province", displayName: "Alpha Province" },
+      ],
+    }));
+    const cached = await getProvincesByRegion("test");
+    expect(cached.map((item) => item.name)).toEqual(["Alpha Province", "Zulu Province"]);
+    expect(global.fetch).not.toHaveBeenCalled();
+  } finally {
+    await AsyncStorage.clear();
+    global.fetch = originalFetch;
+  }
+});
+
 test("Parañaque and its barangays are searchable when the cached city list is incomplete", async () => {
   const originalFetch = global.fetch;
   global.fetch = jest.fn().mockRejectedValue(new Error("Offline"));

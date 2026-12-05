@@ -211,6 +211,7 @@ export default function RecoverPasswordScreen() {
                 passwordIdentity={[identifier, accountLoginId]}
                 translate={t}
                 showRequirements
+                enforcePolicy
                 onChangeText={(v) => {
                   setNewPassword(v);
                   setErrors((prev) => ({ ...prev, newPassword: "" }));
@@ -220,6 +221,7 @@ export default function RecoverPasswordScreen() {
               <PasswordField
                 label={t("Confirm New Password")}
                 value={confirmPassword}
+                enforcePolicy
                 onChangeText={(v) => {
                   setConfirmPassword(v);
                   setErrors((prev) => ({ ...prev, confirmPassword: "" }));

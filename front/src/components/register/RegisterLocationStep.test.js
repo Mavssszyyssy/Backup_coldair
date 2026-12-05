@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
 import RegisterLocationStep from './RegisterLocationStep';
 
@@ -8,6 +8,14 @@ vi.mock('../../domain/location/psgcAddressService', () => ({
   psgcLocalities: async () => [{ name: 'City of Parañaque', code: '137604000' }],
   psgcBarangays: async () => [{ name: 'Santo Niño', code: '137604005' }],
 }));
+
+const selectLocationOption = async (label, searchLabel, option) => {
+  const trigger = screen.getByRole('button', { name: new RegExp(`^${label}:`) });
+  trigger.getBoundingClientRect = () => ({ top: 100, bottom: 140, left: 24, right: 344, width: 320, height: 40 });
+  fireEvent.click(trigger);
+  fireEvent.change(screen.getByRole('searchbox', { name: searchLabel }), { target: { value: option } });
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+};
 
 it('uses manual location entry and supports skipping without GPS', () => {
   const onNext = vi.fn();
@@ -25,11 +33,15 @@ it('validates and saves a manually entered location with directory codes', async
   const alert = screen.getByRole('alert');
   expect(alert).toHaveClass('persistent-error-notice');
   expect(alert).toHaveTextContent('Complete the region, province, city, barangay, and street address.');
-  const selects = screen.getAllByRole('combobox');
   const choices = ['National Capital Region (NCR)', 'Metro Manila', 'City of Parañaque', 'Santo Niño'];
+  const fields = [
+    ['Region', 'Search region'],
+    ['Province', 'Search province'],
+    ['City / Municipality', 'Search city / municipality'],
+    ['Barangay', 'Search barangay'],
+  ];
   for (const [index, name] of choices.entries()) {
-    await within(selects[index]).findByRole('option', { name });
-    fireEvent.change(selects[index], { target: { value: name } });
+    await selectLocationOption(fields[index][0], fields[index][1], name);
   }
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText('House No., Building, Street'), { target: { value: '539 Test Street' } });
@@ -37,8 +49,10 @@ it('validates and saves a manually entered location with directory codes', async
   expect(screen.getByRole('alert')).toHaveTextContent('Phone number is required.');
   const phone = screen.getByLabelText('Delivery mobile number');
   fireEvent.change(phone, { target: { value: 'abc09123456789' } });
+  expect(phone).toHaveValue('');
+  expect(screen.getByText('Use digits and standard phone formatting only.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
-  expect(screen.getByRole('alert')).toHaveTextContent('Enter a Philippine mobile number');
+  expect(screen.getByText('Phone number is required.')).toBeInTheDocument();
   expect(onFieldChange).not.toHaveBeenCalled();
   fireEvent.change(phone, { target: { value: '+63 912-345-6789' } });
   fireEvent.change(screen.getByLabelText('ZIP Code'), { target: { value: '1700' } });

@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, RADIUS, SPACING, TYPE } from "../../constants/theme";
-import { assessPassword, PASSWORD_HINT, PASSWORD_INPUT_MAX_LENGTH } from "../../utils/passwordStrength";
+import { assessPassword, PASSWORD_HINT, PASSWORD_INPUT_MAX_LENGTH, sanitizePasswordInput } from "../../utils/passwordStrength";
 
 export default function PasswordField({
   label,
@@ -15,10 +15,12 @@ export default function PasswordField({
   style,
   editable = true,
   showRequirements = false,
+  enforcePolicy = false,
   passwordIdentity,
   translate = (message) => message,
 }) {
   const [visible, setVisible] = useState(false);
+  const [blockedInputError, setBlockedInputError] = useState("");
   const assessment = showRequirements && value ? assessPassword(value, passwordIdentity) : null;
   const passwordError = error || assessment?.error;
   const guidance = error ? "" : assessment?.error || (!assessment ? PASSWORD_HINT : "");
@@ -57,9 +59,16 @@ export default function PasswordField({
           autoCorrect={false}
           spellCheck={false}
           value={value}
-          onChangeText={onChangeText}
+          onChangeText={(nextValue) => {
+            if (enforcePolicy && sanitizePasswordInput(nextValue, value) !== nextValue) {
+              setBlockedInputError("New passwords cannot contain spaces, emojis, or invisible characters.");
+              return;
+            }
+            setBlockedInputError("");
+            onChangeText?.(nextValue);
+          }}
           secureTextEntry={!visible}
-          autoComplete={showRequirements ? "new-password" : undefined}
+          autoComplete={enforcePolicy || showRequirements ? "new-password" : undefined}
           maxLength={maxLength}
           placeholder={placeholder}
           placeholderTextColor={COLORS.textSecondary}
@@ -90,6 +99,11 @@ export default function PasswordField({
       {showRequirements && guidance ? (
         <Text style={[TYPE.caption, { color: passwordError ? COLORS.danger : COLORS.textSecondary, marginTop: SPACING.xs }]}>
           {translate(guidance)}
+        </Text>
+      ) : null}
+      {blockedInputError ? (
+        <Text style={[TYPE.caption, { color: COLORS.danger, marginTop: SPACING.xs }]}>
+          {translate(blockedInputError)}
         </Text>
       ) : null}
       {error ? (

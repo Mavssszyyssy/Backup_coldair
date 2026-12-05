@@ -109,15 +109,20 @@ function CartModal({ isOpen, onClose, cart, onUpdateQuantity, onRemoveItem, onCh
                   <div className="cart-item-quantity">
                     <button
                       type="button"
+                      aria-label={`Decrease ${item.name} quantity`}
                       onClick={() => onUpdateQuantity(item.id, (item.quantity || 1) - 1)}
                       disabled={(item.quantity || 1) <= 1}
+                      style={{ opacity: (item.quantity || 1) <= 1 ? 0.45 : 1, cursor: (item.quantity || 1) <= 1 ? 'not-allowed' : 'pointer' }}
                     >
                       -
                     </button>
                     <span>{item.quantity || 1}</span>
                     <button
                       type="button"
+                      aria-label={`Increase ${item.name} quantity`}
                       onClick={() => onUpdateQuantity(item.id, (item.quantity || 1) + 1)}
+                      disabled={Number.isFinite(Number(item.stock)) && Number(item.stock) >= 0 && (item.quantity || 1) >= Number(item.stock)}
+                      style={{ opacity: Number.isFinite(Number(item.stock)) && Number(item.stock) >= 0 && (item.quantity || 1) >= Number(item.stock) ? 0.45 : 1, cursor: Number.isFinite(Number(item.stock)) && Number(item.stock) >= 0 && (item.quantity || 1) >= Number(item.stock) ? 'not-allowed' : 'pointer' }}
                     >
                       +
                     </button>

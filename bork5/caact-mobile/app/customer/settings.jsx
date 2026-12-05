@@ -29,7 +29,6 @@ import {
 } from "../../services/postalCodeValidation";
 import {
   canonicalizePhMobile,
-  sanitizeLocalPhMobileInput,
   resolveDeliveryPhone,
   validateAccountSuffix,
   validateAccountPassword,
@@ -523,8 +522,8 @@ export default function CustomerSettingsScreen() {
         </Section>
       </> : securityMode === "password" ? <Section title={t("Reset Password")}>
         <PasswordField label={t("Current Password")} value={currentPassword} onChangeText={setCurrentPassword} editable={!saving} />
-        <PasswordField label={t("New Password")} value={newPassword} onChangeText={setNewPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements editable={!saving} />
-        <PasswordField label={t("Confirm New Password")} value={confirmPassword} onChangeText={setConfirmPassword} editable={!saving} />
+        <PasswordField label={t("New Password")} value={newPassword} onChangeText={setNewPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements enforcePolicy editable={!saving} />
+        <PasswordField label={t("Confirm New Password")} value={confirmPassword} onChangeText={setConfirmPassword} enforcePolicy editable={!saving} />
       </Section> : isEditingAddress ? <>
         <Section title={t("Address details")}>
           <TextField maxLength={80} translate={t} label={t("Address label")} value={addressForm.label} onChangeText={(value) => updateAddressField("label", value)} placeholder={t("Home, office, etc.")} />
@@ -571,12 +570,12 @@ export default function CustomerSettingsScreen() {
           {addressId(addressForm) ? <Button title={t("Delete this address")} variant="danger" disabled={saving} onPress={() => confirmDeleteAddress(addressForm)} /> : null}
         </Section>
       </> : <Section title={t("Account details")}>
-        <TextField translate={t} label={t("First name")} value={profileForm.name_first} editable={!saving} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${profileForm.name_first?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateProfileField("name_first", value.replace(/[0-9]/g, ""))} error={t(profileErrors.name_first)} />
-        <TextField translate={t} label={t("Last name")} value={profileForm.name_last} editable={!saving} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${profileForm.name_last?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateProfileField("name_last", value.replace(/[0-9]/g, ""))} error={t(profileErrors.name_last)} />
+        <TextField translate={t} label={t("First name")} value={profileForm.name_first} editable={!saving} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${profileForm.name_first?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateProfileField("name_first", value)} error={t(profileErrors.name_first)} />
+        <TextField translate={t} label={t("Last name")} value={profileForm.name_last} editable={!saving} maxLength={PERSON_NAME_MAX_LENGTH} helperText={`${profileForm.name_last?.length || 0}/${PERSON_NAME_MAX_LENGTH}`} onChangeText={(value) => updateProfileField("name_last", value)} error={t(profileErrors.name_last)} />
         <TextField translate={t} label={t("Suffix (optional)")} value={profileForm.suffix} editable={!saving} maxLength={12} helperText={`${profileForm.suffix?.length || 0}/12`} onChangeText={(value) => updateProfileField("suffix", value)} error={t(profileErrors.suffix)} />
-        <TextField maxLength={30} translate={t} label={t("Username")} value={profileForm.alias} editable={!saving} onChangeText={(value) => updateProfileField("alias", value)} autoCapitalize="none" error={profileErrors.alias} />
+        <TextField maxLength={30} translate={t} label={t("Username")} value={profileForm.alias} editable={!saving} onChangeText={(value) => updateProfileField("alias", value)} autoCapitalize="none" error={t(profileErrors.alias)} />
         <TextField translate={t} label={t("Email")} value={profileForm.email} editable={false} helperText={t("Email cannot be changed here. Contact support if you need to update it.")} style={{ backgroundColor: COLORS.bg, color: COLORS.textMuted }} />
-        <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Phone")} value={profileForm.phone} editable={!saving} onChangeText={(value) => updateProfileField("phone", sanitizeLocalPhMobileInput(value, profileForm.phone))} keyboardType="phone-pad" placeholder="09XXXXXXXXX" error={profileErrors.phone} showKeyboardDone />
+        <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Phone")} value={profileForm.phone} editable={!saving} onChangeText={(value) => updateProfileField("phone", value)} keyboardType="phone-pad" placeholder="09XXXXXXXXX" error={profileErrors.phone} showKeyboardDone />
       </Section>}
     </CustomerScreen>
   );

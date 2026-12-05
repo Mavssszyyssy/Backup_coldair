@@ -31,6 +31,22 @@ test('contact form labels switch languages while the customer name stays unchang
   expect(screen.getByRole('heading', { name: 'Send Us a Message' })).toBeInTheDocument();
 });
 
+test('contact form visibly rejects letters in phone numbers and emoji in message text', () => {
+  render(<ContactForm />);
+  const phone = screen.getByLabelText('Phone Number');
+  const message = screen.getByLabelText('Message *');
+
+  fireEvent.change(phone, { target: { value: 'anlala mehn' } });
+  expect(phone).toHaveValue('');
+  expect(screen.getByText('Phone number may contain digits and phone formatting characters only.')).toBeVisible();
+
+  fireEvent.change(message, { target: { value: 'The air is warm 🥲' } });
+  expect(message).toHaveValue('');
+  expect(screen.getByText('Emojis and unsupported characters are not allowed here.')).toBeVisible();
+  fireEvent.submit(screen.getByRole('button', { name: 'Send to Support' }).closest('form'));
+  expect(apiRequest).not.toHaveBeenCalled();
+});
+
 test('contact inquiry validation uses the same code on API, web and mobile', () => {
   const read = (path) => readFileSync(resolve(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n');
   const source = read('../backend/src/domain/contactInquiryValidation.js');

@@ -10,7 +10,7 @@ import PageHeader from "../../../components/ui/PageHeader";
 import TextField from "../../../components/ui/TextField";
 import KeyboardAwareScrollView from "../../../components/ui/KeyboardAwareScrollView";
 import { COLORS, SPACING } from "../../../constants/theme";
-import { validateEmail } from "../../../utils/authValidation";
+import { validateRecoveryIdentifier } from "../../../utils/authValidation";
 
 export default function RecoverScreen() {
   const router = useRouter();
@@ -20,12 +20,8 @@ export default function RecoverScreen() {
   const handleSubmit = () => {
     const nextErrors = {};
 
-    if (!identifier.trim()) {
-      nextErrors.identifier = "Email or account login ID is required.";
-    } else if (identifier.includes("@")) {
-      const emailError = validateEmail(identifier);
-      if (emailError) nextErrors.identifier = emailError;
-    }
+    const identifierError = validateRecoveryIdentifier(identifier);
+    if (identifierError) nextErrors.identifier = identifierError;
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);

@@ -5,8 +5,9 @@ import { NCR_LOCALITIES, PARANAQUE_BARANGAYS, PARANAQUE_CODE } from './ncrAddres
 const NCR = '130000000';
 const isNcrCode = (code) => code === NCR || code === '1300000000';
 const requests = new Map();
-const named = (names) => names.map((name) => ({ name, code: '' }));
-const withCodes = (entries) => entries.map(([code, name]) => ({ code, name }));
+const sortLocations = (items) => items.slice().sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }));
+const named = (names) => sortLocations(names.map((name) => ({ name, code: '' })));
+const withCodes = (entries) => sortLocations(entries.map(([code, name]) => ({ code, name })));
 
 const isMetroManila = (name) => /\bncr\b|national capital|metro manila/i.test(String(name || ''));
 
@@ -22,7 +23,7 @@ const load = (path, fallback) => {
       })
       .then((items) => Array.isArray(items) && items.length
         ? items.map((item) => ({ name: String(item.name || ''), code: String(item.code || '') }))
-          .filter((item) => item.name && item.code).sort((left, right) => left.name.localeCompare(right.name))
+          .filter((item) => item.name && item.code).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }))
         : fallback)
       .catch(() => {
         requests.delete(path);

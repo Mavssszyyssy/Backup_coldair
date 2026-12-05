@@ -21,6 +21,7 @@ export default function TechnicianOobe() {
   const { current, completeTechnicianOnboarding, logout } = useUserContext();
   const { t } = useInterfaceLanguage();
   const [phone, setPhone] = useState(canonicalizePhMobile(current?.phone || ""));
+  const [phoneEntryError, setPhoneEntryError] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [saving, setSaving] = useState(false);
@@ -63,16 +64,23 @@ export default function TechnicianOobe() {
       Alert.alert(t("Setup not completed"), t(error.message || "Please try again."));
     } finally { setSaving(false); }
   };
+  const updatePhone = (value) => {
+    const nextPhone = sanitizeLocalPhMobileInput(value, phone);
+    setPhone(nextPhone);
+    setPhoneEntryError(nextPhone === phone && value !== phone
+      ? "Enter a Philippine mobile number using digits and standard formatting only."
+      : "");
+  };
   return <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bg }}>
     <KeyboardAwareScrollView contentContainerStyle={{ padding: SPACING.md }}>
       <PageHeader title={t("Technician Setup")} subtitle={t("Confirm your contact number and replace your initial password")} onBack={switchAccount} />
       <Card>
         <TextField maxLength={30} translate={t} label={t("Username")} value={current?.username || current?.alias || ""} editable={false} />
-        <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Contact Number")} value={phone} onChangeText={(value) => setPhone((previous) => sanitizeLocalPhMobileInput(value, previous))} keyboardType="phone-pad" editable={!saving} showKeyboardDone
-          error={submitted ? t(validatePhone(phone)) : ""} />
-        <PasswordField label={t("New Password")} value={password} onChangeText={setPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements editable={!saving}
+        <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Contact Number")} value={phone} onChangeText={updatePhone} keyboardType="phone-pad" editable={!saving} showKeyboardDone
+          error={phoneEntryError ? t(phoneEntryError) : submitted ? t(validatePhone(phone)) : ""} />
+        <PasswordField label={t("New Password")} value={password} onChangeText={setPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements enforcePolicy editable={!saving}
           error={submitted ? t(validateAccountPassword(password, getPasswordIdentity(current))) : ""} />
-        <PasswordField label={t("Confirm Password")} value={confirmPassword} onChangeText={setConfirmPassword} editable={!saving}
+        <PasswordField label={t("Confirm Password")} value={confirmPassword} onChangeText={setConfirmPassword} enforcePolicy editable={!saving}
           error={submitted && password !== confirmPassword ? t("Passwords do not match.") : ""} />
         <TechButton title={t("Save and Continue")} onPress={handleSubmit} loading={saving} disabled={saving} />
       </Card>

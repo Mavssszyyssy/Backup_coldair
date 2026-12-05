@@ -26,16 +26,16 @@ export function validateRegistrationProfile(
   }
 
   // Alias is now optional in validation (can be empty)
-  // Constraint: Min 6, Max 36
-  if (formData.alias?.trim()) {
-    const aliasLen = formData.alias.trim().length;
-    if (aliasLen < 6) {
+  // Constraint: Min 6, Max 30 (matches the API and username input).
+  if (formData.alias) {
+    const alias = String(formData.alias);
+    const aliasLen = alias.length;
+    if (!/^[a-zA-Z0-9._-]+$/.test(alias)) {
+      errors.alias = "Alias may only use letters, numbers, dot, underscore, hyphen";
+    } else if (aliasLen < 6) {
       errors.alias = "Alias must be at least 6 characters";
-    } else if (aliasLen > 36) {
-      errors.alias = "Alias must not exceed 36 characters";
-    } else if (!/^[a-zA-Z0-9._-]+$/.test(formData.alias.trim())) {
-      errors.alias =
-        "Alias may only use letters, numbers, dot, underscore, hyphen";
+    } else if (aliasLen > 30) {
+      errors.alias = "Alias must not exceed 30 characters";
     }
   }
 
@@ -111,16 +111,16 @@ export function validateProfileAndSecurityStep(formData) {
   if (!errors.lastName) delete errors.lastName;
 
   // Alias optional
-  // Constraint: Min 6, Max 36
-  if (formData.alias?.trim()) {
-    const aliasLen = formData.alias.trim().length;
-    if (aliasLen < 6) {
+  // Constraint: Min 6, Max 30 (matches the API and username input).
+  if (formData.alias) {
+    const alias = String(formData.alias);
+    const aliasLen = alias.length;
+    if (!/^[a-zA-Z0-9._-]+$/.test(alias)) {
+      errors.alias = "Alias may only use letters, numbers, dot, underscore, hyphen";
+    } else if (aliasLen < 6) {
       errors.alias = "Alias must be at least 6 characters";
-    } else if (aliasLen > 36) {
-      errors.alias = "Alias must not exceed 36 characters";
-    } else if (!/^[a-zA-Z0-9._-]+$/.test(formData.alias.trim())) {
-      errors.alias =
-        "Alias may only use letters, numbers, dot, underscore, hyphen";
+    } else if (aliasLen > 30) {
+      errors.alias = "Alias must not exceed 30 characters";
     }
   }
 

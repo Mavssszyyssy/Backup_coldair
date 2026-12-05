@@ -9,6 +9,7 @@ import Card from "../../components/ui/Card";
 import { COMPANY_CONTACT } from "../../constants/company";
 import { COLORS, FONT, RADIUS, SPACING } from "../../constants/theme";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
+import { sanitizeUnsupportedTextInput } from "../../utils/textFieldValidation";
 
 const FAQ_ITEMS = [
   {
@@ -152,7 +153,7 @@ export default function CustomerFaqScreen() {
         <TextInput
           maxLength={160}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(value) => setQuery((previous) => sanitizeUnsupportedTextInput(value, previous))}
           placeholder={t("Search delivery, warranty, payment...")}
           placeholderTextColor={COLORS.textMuted}
           accessibilityLabel={t("Search frequently asked questions")}

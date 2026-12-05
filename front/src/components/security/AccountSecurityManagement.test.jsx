@@ -21,10 +21,10 @@ test("signed-in password change uses current password, confirmation, and the exi
   expect(screen.getByLabelText("Current Password")).toHaveAttribute("type", "text");
   expect(screen.getByRole("button", { name: "Hide password" })).toBeVisible();
   fireEvent.change(screen.getByLabelText("Current Password"), { target: { value: "OldPass123!" } });
-  fireEvent.change(screen.getByLabelText("New Password"), { target: { value: "Planet velvet 7 drift copper#" } });
-  fireEvent.change(screen.getByLabelText("Confirm New Password"), { target: { value: "Planet velvet 7 drift copper#" } });
+  fireEvent.change(screen.getByLabelText("New Password"), { target: { value: "PlanetVelvet7DriftCopper#" } });
+  fireEvent.change(screen.getByLabelText("Confirm New Password"), { target: { value: "PlanetVelvet7DriftCopper#" } });
   fireEvent.click(screen.getByRole("button", { name: "Save New Password" }));
-  await waitFor(() => expect(changePassword).toHaveBeenCalledWith("OldPass123!", "Planet velvet 7 drift copper#"));
+  await waitFor(() => expect(changePassword).toHaveBeenCalledWith("OldPass123!", "PlanetVelvet7DriftCopper#"));
   expect(await screen.findByText("Password changed successfully.")).toBeInTheDocument();
   expect(screen.queryByLabelText("Current Password")).not.toBeInTheDocument();
   expect(screen.queryByText("Forgot Password")).not.toBeInTheDocument();

@@ -109,7 +109,7 @@ describe("mobile customer readiness rules", () => {
   test("mobile credentials apply phone and password limits", () => {
     expect(validatePhone("09123456789")).toBe("");
     expect(validatePhone("123")).toBeTruthy();
-    expect(validatePassword("Planet velvet 7 drift copper#")).toBe("");
+    expect(validatePassword("PlanetVelvet7DriftCopper#")).toBe("");
     expect(validatePassword("é".repeat(37))).toMatch(/72 bytes/);
   });
 

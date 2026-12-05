@@ -2,6 +2,7 @@ import { ArrowLeft, EnvelopeSimple, Info, Key, LockKey, ShieldCheck } from '@pho
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PASSWORD_HINT, PASSWORD_INPUT_MAX_LENGTH, validateAccountPassword } from '../../domain/passwordStrength';
+import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from '../../domain/emailPolicy';
 import { apiRequest } from '../../config/api';
 import { useUser } from '../../context/UserContext';
 import { translateText } from '../../utils/customerI18n';
@@ -15,6 +16,8 @@ import BoutiqueText from '../common/boutique/BoutiqueText';
 import { BQ_COLORS, BQ_SHADOWS } from '../common/boutique/BoutiqueTheme';
 
 const SHARED_DEMO_EMAIL = 'lanlords2025@gmail.com';
+const BARE_EMAIL_DOMAIN_PATTERN = /^[a-z0-9][a-z0-9.-]*\.(?:com|net|org|edu|gov|ph|co|io|app|dev|info|biz)$/i;
+const ACCOUNT_LOGIN_ID_PATTERN = /^[a-z0-9._+-]{2,64}$/i;
 
 function ForgotPassword() {
   const { currentLanguage } = useUser();
@@ -39,6 +42,11 @@ function ForgotPassword() {
     event.preventDefault(); setError(''); setErrorField(''); setMessage('');
     const value = String(identifier || '').trim();
     if (!value) { setError('Enter your registered email address or unique account login ID.'); setErrorField('identifier'); return; }
+    if ((value.includes('@') && !isValidEmailFormat(value)) || (!value.includes('@') && (BARE_EMAIL_DOMAIN_PATTERN.test(value) || !ACCOUNT_LOGIN_ID_PATTERN.test(value)))) {
+      setError(value.includes('@') ? EMAIL_FORMAT_MESSAGE : BARE_EMAIL_DOMAIN_PATTERN.test(value) ? 'Enter a full email address with @, or use your account login ID.' : 'Account login IDs cannot contain spaces or unsupported characters.');
+      setErrorField('identifier');
+      return;
+    }
     const selectedAccountLoginId = String(accountLoginId || '').trim().toLowerCase();
     if (usesSharedDemoEmail && !selectedAccountLoginId) {
       setError('Enter the unique login ID for the demo account you want to recover.');

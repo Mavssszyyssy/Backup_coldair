@@ -26,6 +26,12 @@ it('renders an accessible AC icon for old carts without an image', () => {
   expect(document.querySelector('img')).toBeNull();
 });
 
+it('disables quantity controls at one item and at the available stock limit', () => {
+  render(<OrderSummary cart={[{ ...item, quantity: 1, stock: 1 }]} totals={{ subtotal: 10, vatAmount: 0, deliveryFee: 0, discountAmount: 0, total: 10 }} selectedPayment="cod" onPlaceOrder={vi.fn()} onUpdateQuantity={vi.fn()} onRemoveItem={vi.fn()} />);
+  expect(screen.getByRole('button', { name: `Decrease quantity of ${item.name}` })).toBeDisabled();
+  expect(screen.getByRole('button', { name: `Increase quantity of ${item.name}` })).toBeDisabled();
+});
+
 it('handles failed images without a retry loop and loads a changed image source', () => {
   const { rerender } = render(view(item));
   fireEvent.error(screen.getByRole('img', { name: item.name }));

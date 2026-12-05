@@ -28,6 +28,7 @@ import {
 } from "../../services/maintenanceRecommendationService";
 import { getUnitsByUser } from "../../services/unitStorage";
 import { filterCustomerUnits, sortCustomerUnits } from "../../services/unitDisplayService";
+import { sanitizeUnsupportedTextInput } from "../../utils/textFieldValidation";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
 
 const UNIT_SORT_OPTIONS = [
@@ -192,7 +193,7 @@ export default function CustomerHomeScreen() {
             <TextInput
               maxLength={160}
               value={unitSearch}
-              onChangeText={setUnitSearch}
+              onChangeText={(value) => setUnitSearch((previous) => sanitizeUnsupportedTextInput(value, previous))}
               placeholder={t("Find an AC unit")}
               placeholderTextColor={COLORS.textMuted}
               returnKeyType="search"

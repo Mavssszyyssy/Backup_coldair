@@ -1,0 +1,21 @@
+.address-search-select { display: block; width: 100%; min-width: 0; }
+.address-search-select__trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  color: var(--bq-color-ink, #172033);
+  background: var(--bq-color-surface, #fff);
+  border: 1px solid var(--bq-color-border, #cbd5e1);
+  border-radius: 9px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.address-search-select__trigger:disabled { opacity: .6; cursor: not-allowed; }
+.address-search-select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.address-search-select__trigger:focus-visible { outline: 2px solid var(--bq-color-accent, #2563eb); outline-offset: 2px; }
+.address-search-select--bq .address-search-select__trigger { border-width: 1.5px; border-color: var(--field-accent, #cbd5e1); border-radius: var(--bq-radius-md, 12px); background: var(--bq-color-surface-alt, #fff); padding: 16px 20px; min-height: 56px; }

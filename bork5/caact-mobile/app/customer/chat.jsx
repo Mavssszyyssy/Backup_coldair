@@ -17,6 +17,7 @@ import LoadingSkeleton from "../../components/ui/LoadingSkeleton";
 import { COLORS, FONT, RADIUS, SPACING } from "../../constants/theme";
 import { getStoredToken, sendCustomerChatMessage } from "../../services/api";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
+import { sanitizeUnsupportedTextInput } from "../../utils/textFieldValidation";
 
 const WELCOME_MESSAGE = {
   id: "welcome",
@@ -192,7 +193,7 @@ export default function CustomerChatScreen() {
         <View style={styles.composer}>
           <TextInput
             value={input}
-            onChangeText={setInput}
+            onChangeText={(value) => setInput((previous) => sanitizeUnsupportedTextInput(value, previous, { multiline: true }))}
             editable={!sending}
             maxLength={1000}
             multiline

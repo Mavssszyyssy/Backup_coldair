@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useUser } from '../../../context/UserContext';
 import useAutoDismissMessage from '../../../hooks/useAutoDismissMessage';
-import { getPasswordIdentity, PASSWORD_HINT, PASSWORD_INPUT_MAX_LENGTH, validateAccountPassword } from '../../../domain/passwordStrength';
+import { getPasswordIdentity, PASSWORD_HINT, PASSWORD_INPUT_MAX_LENGTH, sanitizePasswordInput, validateAccountPassword } from '../../../domain/passwordStrength';
 import './styles.css';
 
 const ChangePassword = () => {
@@ -14,7 +14,9 @@ const ChangePassword = () => {
 
   const updateField = (event) => {
     const { name, value } = event.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    const safeValue = ['next', 'confirm'].includes(name) ? sanitizePasswordInput(value, form[name]) : value;
+    if (safeValue !== value) return;
+    setForm((prev) => ({ ...prev, [name]: safeValue }));
   };
 
   const submit = async (event) => {

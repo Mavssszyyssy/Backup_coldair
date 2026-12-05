@@ -10,6 +10,8 @@ import {
   View,
 } from "react-native";
 import { COLORS, RADIUS, SPACING, TYPE } from "../../constants/theme";
+import { sanitizePhoneFieldInput } from "../../utils/authValidation";
+import { sanitizeUnsupportedTextInput } from "../../utils/textFieldValidation";
 
 const TextField = forwardRef(function TextField({
   label,
@@ -36,6 +38,20 @@ const TextField = forwardRef(function TextField({
   const accessoryId = inputAccessoryViewID || `coldair-keyboard-${generatedId}`;
   const usesAccessory = Platform.OS === "ios" && showKeyboardDone;
   const [focused, setFocused] = useState(false);
+  const [blockedInputError, setBlockedInputError] = useState("");
+  const handleChangeText = (nextValue) => {
+    if (keyboardType === "phone-pad" && sanitizePhoneFieldInput(nextValue, value) !== nextValue) {
+      setBlockedInputError("Use digits and standard phone formatting only.");
+      return;
+    }
+    if (keyboardType !== "phone-pad" && sanitizeUnsupportedTextInput(nextValue, value, { multiline: Boolean(props.multiline) }) !== nextValue) {
+      setBlockedInputError("Emojis and unsupported characters are not allowed here.");
+      return;
+    }
+    setBlockedInputError("");
+    onChangeText?.(nextValue);
+  };
+  const displayedError = blockedInputError || error;
 
   return (
     <View style={{ marginBottom: SPACING.sm + 6 }}>
@@ -55,7 +71,7 @@ const TextField = forwardRef(function TextField({
         ref={forwardedRef}
         value={value}
         maxLength={maxLength}
-        onChangeText={onChangeText}
+        onChangeText={handleChangeText}
         placeholder={placeholder}
         placeholderTextColor={COLORS.textSecondary}
         keyboardType={keyboardType ?? "default"}
@@ -80,8 +96,8 @@ const TextField = forwardRef(function TextField({
             borderRadius: RADIUS.md,
             paddingHorizontal: SPACING.md - 2,
             paddingVertical: SPACING.md - 2,
-            borderColor: error ? COLORS.danger : focused ? COLORS.borderFocus : COLORS.borderInput,
-            borderWidth: focused || error ? 1.5 : 1,
+            borderColor: displayedError ? COLORS.danger : focused ? COLORS.borderFocus : COLORS.borderInput,
+            borderWidth: focused || displayedError ? 1.5 : 1,
             fontSize: TYPE.body.fontSize,
             color: COLORS.textPrimary,
             minHeight: 50,
@@ -91,14 +107,14 @@ const TextField = forwardRef(function TextField({
         {...props}
       />
 
-      {error ? (
+      {displayedError ? (
         <Text
           style={[TYPE.caption, {
             color: COLORS.danger,
             marginTop: SPACING.xs,
           }]}
         >
-          {error}
+          {translate(displayedError)}
         </Text>
       ) : helperText ? (
         <Text

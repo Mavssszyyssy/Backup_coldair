@@ -14,7 +14,7 @@ import {
 import { apiRequest } from "../../../config/api";
 import { dashboardFilterQuery, validateDashboardDates } from "../../../domain/dashboardFilters";
 import { useUser } from "../../../context/UserContext";
-import { sanitizeLocalPhMobileInput, validateLocalPhMobile } from "../../../utils/phMobileValidation";
+import { validateLocalPhMobile } from "../../../utils/phMobileValidation";
 import { validateFullName } from "../../../domain/personNameValidation";
 import { formatBusinessDate } from "../../../utils/dateTime";
 import { translateText } from "../../../utils/customerI18n";
@@ -226,7 +226,12 @@ function SuperAdminDashboard() {
               maxLength={11}
               value={form.phone}
               onChange={(event) => {
-                setForm((prev) => ({ ...prev, phone: sanitizeLocalPhMobileInput(event.target.value) }));
+                const value = event.target.value;
+                if (!/^\d*$/.test(value)) {
+                  setFormError('Phone number must contain digits only.');
+                  return;
+                }
+                setForm((prev) => ({ ...prev, phone: value.slice(0, 11) }));
                 setFormError("");
               }}
               placeholder="09XXXXXXXXX"

@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../../../config/api';
 import useActiveBranches from '../../../domain/branches/useActiveBranches';
 import PersistentErrorNotice from '../../common/PersistentErrorNotice';
+import { sanitizePhoneFieldInput } from '../../../utils/phMobileValidation';
 import './RestockOrderModal.css';
 
 const RestockOrderModal = ({ isOpen, onClose, onSuccess }) => {
@@ -189,7 +190,10 @@ const RestockOrderModal = ({ isOpen, onClose, onSuccess }) => {
                     id="supplierPhone"
                     type="tel"
                     value={supplierPhone}
-                    onChange={(e) => setSupplierPhone(e.target.value)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (sanitizePhoneFieldInput(value, supplierPhone) === value) setSupplierPhone(value);
+                    }}
                     placeholder="+63 9XX XXXXXX"
                     className="form-input"
                   />

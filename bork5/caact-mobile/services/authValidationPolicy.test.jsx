@@ -10,9 +10,10 @@ test('mobile registration uses active email domains case-insensitively', () => {
   expect(validateEmail('a..b@gmail.com', ['gmail.com'])).toBe('Enter a valid email address.');
 });
 
-test('mobile password assessment rejects account identity and accepts a passphrase', () => {
+test('mobile password assessment rejects account identity and enforces no spaces', () => {
   expect(assessPassword('River.Customer2026!', ['river.customer'])).toMatchObject({
     score: 0, label: 'Weak', error: expect.stringMatching(/username/i),
   });
-  expect(assessPassword('Planet velvet 7 drift copper#').error).toBe('');
+  expect(assessPassword('PlanetVelvet7DriftCopper#').error).toBe('');
+  expect(assessPassword('Planet velvet 7 drift copper#').error).toMatch(/spaces/);
 });

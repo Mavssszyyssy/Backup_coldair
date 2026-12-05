@@ -1,7 +1,11 @@
 import SearchableSelect from "../SearchableSelect";
+import AddressSearchSelect from "../AddressSearchSelect";
 import { Eye, EyeSlash, WarningDiamond } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { translateText } from "../../../utils/customerI18n";
+import { sanitizePasswordInput } from "../../../domain/passwordStrength";
+import { sanitizeUnsupportedTextInput } from "../../../domain/textFieldValidation";
+import { sanitizePhoneFieldInput } from "../../../utils/phMobileValidation";
 import BoutiqueBox from "./BoutiqueBox";
 import BoutiqueStack from "./BoutiqueStack";
 import BoutiqueText from "./BoutiqueText";
@@ -20,18 +24,41 @@ export default function BoutiqueInput({
   hint,
   language = "English",
   options = [], // For select type
+  searchableControl = false,
   inlineAction, // For buttons inside the field (e.g., Verify)
   children, // For block content below the field (e.g., Strength Meter)
   id,
+  value,
+  onChange,
+  autoComplete,
   ...props
 }) {
   const generatedId = useId();
   const fieldId = id || generatedId;
   const [showPassword, setShowPassword] = useState(false);
+  const [blockedInputError, setBlockedInputError] = useState("");
   const isPassword = type === "password";
   const actualType = isPassword ? (showPassword ? "text" : "password") : type;
   const toggleLabel = isPassword ? translateText(showPassword ? "Hide password" : "Show password", language) : "";
   const VisibilityIcon = showPassword ? Eye : EyeSlash;
+
+  const handleInputChange = (event) => {
+    const nextValue = event.target.value;
+    if (type === "tel" && sanitizePhoneFieldInput(nextValue, value) !== nextValue) {
+      setBlockedInputError(translateText("Use digits and standard phone formatting only.", language));
+      return;
+    }
+    if (isPassword && autoComplete === "new-password" && sanitizePasswordInput(nextValue, value) !== nextValue) {
+      setBlockedInputError(translateText("New passwords cannot contain spaces, emojis, or invisible characters.", language));
+      return;
+    }
+    if (!isPassword && ["text", "email", "search", "url"].includes(type) && sanitizeUnsupportedTextInput(nextValue, value) !== nextValue) {
+      setBlockedInputError(translateText("Emojis and unsupported characters are not allowed here.", language));
+      return;
+    }
+    setBlockedInputError("");
+    onChange?.(event);
+  };
 
   const getStatusClass = () => {
     if (status === "error") return "bq-input--error";
@@ -62,10 +89,24 @@ export default function BoutiqueInput({
       >
         {Icon && <Icon size={18} weight="bold" className="bq-input-icon" />}
 
-        {type === "select" ? (
+        {type === "select" && searchableControl ? (
+          <AddressSearchSelect
+            id={fieldId}
+            label={label}
+            value={value}
+            placeholder={props.placeholder}
+            options={options}
+            disabled={props.disabled}
+            language={language}
+            className="address-search-select--bq"
+            onChange={(nextValue) => onChange?.({ target: { value: nextValue } })}
+          />
+        ) : type === "select" ? (
           <SearchableSelect
             id={fieldId}
             className={`bq-input-field bq-input-select ${isPassword ? "has-pass" : ""} ${inlineAction ? "has-action" : ""}`}
+            value={value}
+            onChange={onChange}
             {...props}
           >
             {props.placeholder && <option value="">{props.placeholder}</option>}
@@ -79,6 +120,9 @@ export default function BoutiqueInput({
           <input
             id={fieldId}
             type={actualType}
+            value={value}
+            onChange={handleInputChange}
+            autoComplete={autoComplete}
             maxLength={isPassword ? 128 : type === "email" ? 254 : 160}
             className={`bq-input-field ${isPassword ? "has-pass" : ""} ${inlineAction ? "has-action" : ""}`}
             {...props}
@@ -117,6 +161,12 @@ export default function BoutiqueInput({
       </BoutiqueBox>
 
       {children}
+
+      {blockedInputError ? (
+        <BoutiqueText size="12px" weight={700} color={BQ_COLORS.danger} role="alert">
+          {blockedInputError}
+        </BoutiqueText>
+      ) : null}
 
       {status === "error" && errorMessage && (
         <BoutiqueBox

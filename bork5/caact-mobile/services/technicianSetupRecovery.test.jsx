@@ -5,7 +5,7 @@ jest.mock('../constants/config', () => ({ API_BASE: 'https://fixture.invalid/api
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn() }));
 const completed = { id: 'tech-fixture', role: 'technician', isFirstLogin: false, technicianOnboardedAt: '2026-09-08' };
 const response = (status, data) => ({ ok: status < 400, status, json: async () => data });
-const payload = { phone: '09123456789', newPassword: 'Planet velvet 7 drift copper#' };
+const payload = { phone: '09123456789', newPassword: 'PlanetVelvet7DriftCopper#' };
 beforeEach(() => apiFetch.mockReset());
 
 test('a lost response after the server saves setup is reconciled without writing the password twice', async () => {

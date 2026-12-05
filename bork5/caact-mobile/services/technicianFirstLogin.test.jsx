@@ -49,18 +49,18 @@ test('technician verifies sign-in by email, replaces the initial password, and r
   await fireEvent.press(screen.getByText('Save and Continue'));
   expect(alert).toHaveBeenCalledWith('Check your details', expect.stringContaining('72 bytes'));
   expect(api.completeTechnicianOnboarding).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByLabelText('New Password'), 'Planet velvet 7 drift copper#');
+  await fireEvent.changeText(screen.getByLabelText('New Password'), 'PlanetVelvet7DriftCopper#');
   await fireEvent.press(screen.getByText('Save and Continue'));
   expect(alert).toHaveBeenCalledWith('Password mismatch', expect.any(String));
   expect(api.completeTechnicianOnboarding).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'Planet velvet 7 drift copper#');
+  await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'PlanetVelvet7DriftCopper#');
   api.completeTechnicianOnboarding.mockRejectedValueOnce(new Error('Connection interrupted'));
   await fireEvent.press(screen.getByText('Save and Continue'));
   expect(alert).toHaveBeenCalledWith('Setup not completed', 'Connection interrupted');
-  expect(screen.getByLabelText('New Password').props.value).toBe('Planet velvet 7 drift copper#');
+  expect(screen.getByLabelText('New Password').props.value).toBe('PlanetVelvet7DriftCopper#');
   expect(screen.queryByText('Technician home fixture')).toBeNull();
   await fireEvent.press(screen.getByText('Save and Continue'));
   await screen.findByText('Technician home fixture');
-  expect(api.completeTechnicianOnboarding).toHaveBeenCalledWith('fixture-token', { phone: '09123456789', newPassword: 'Planet velvet 7 drift copper#' });
+  expect(api.completeTechnicianOnboarding).toHaveBeenCalledWith('fixture-token', { phone: '09123456789', newPassword: 'PlanetVelvet7DriftCopper#' });
   alert.mockRestore();
 }, 15000); // Multiple navigation and failed-save steps need more than the unit-test default.

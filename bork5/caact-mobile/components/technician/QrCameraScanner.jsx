@@ -6,6 +6,7 @@ import { Platform, Text, TextInput, TouchableOpacity, View } from "react-native"
 import TechButton from "./TechButton";
 import { COLORS, FONT, RADIUS, SPACING } from "../../constants/theme";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
+import { sanitizeUnsupportedTextInput } from "../../utils/textFieldValidation";
 
 export default function QrCameraScanner({ active = true, onScanned }) {
   const { t } = useInterfaceLanguage();
@@ -69,7 +70,7 @@ export default function QrCameraScanner({ active = true, onScanned }) {
           <TextInput
             maxLength={1024}
             value={testValue}
-            onChangeText={setTestValue}
+            onChangeText={(value) => setTestValue((previous) => sanitizeUnsupportedTextInput(value, previous))}
             autoCapitalize="none"
             numberOfLines={1}
             style={{

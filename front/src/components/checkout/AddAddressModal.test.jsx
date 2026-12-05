@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import AddAddressModal from './AddAddressModal';
 
 vi.mock('../../domain/location/psgcAddressService', () => ({
@@ -12,6 +12,14 @@ vi.mock('../../domain/location/psgcAddressService', () => ({
   resolveSavedAddressCodes: vi.fn(async () => ({})),
 }));
 
+const selectAddressOption = async (label, searchLabel, option) => {
+  const trigger = screen.getByRole('button', { name: new RegExp(`^${label}:`) });
+  trigger.getBoundingClientRect = () => ({ top: 100, bottom: 140, left: 24, right: 344, width: 320, height: 40 });
+  fireEvent.click(trigger);
+  fireEvent.change(screen.getByRole('searchbox', { name: searchLabel }), { target: { value: option } });
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+};
+
 test('renders an accessible address dialog with consistent footer actions', () => {
   const onClose = vi.fn();
 
@@ -20,7 +28,7 @@ test('renders an accessible address dialog with consistent footer actions', () =
   expect(screen.getByRole('dialog', { name: 'Add New Address' })).toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: /Recipient Name/ })).toHaveAttribute('maxlength', '60');
   expect(screen.getByRole('combobox', { name: /Address Type/ })).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: /Region/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Region: Select Region/ })).toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: /Street Address/ })).toHaveAttribute('maxlength', '180');
 
   const cancelButton = screen.getByRole('button', { name: 'Cancel' });
@@ -67,8 +75,8 @@ test('preserves a valid mobile-saved address and location codes while editing on
     barangay: 'Central Signal Village', submunicipalityCode: '137607005',
     street: 'Test street', postalCode: '1630',
   }} />);
-  expect(screen.getByDisplayValue('National Capital Region')).toBeInTheDocument();
-  expect(screen.getByDisplayValue('Central Signal Village')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Region: National Capital Region' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Barangay: Central Signal Village' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save Address' }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
     phone: '09123456789', regionCode: '130000000', provinceCode: 'region:130000000',
@@ -79,21 +87,16 @@ test('preserves a valid mobile-saved address and location codes while editing on
 test('translates supported address controls without translating saved location names', () => {
   render(<AddAddressModal onClose={vi.fn()} onSave={vi.fn()} language="Filipino" initialAddress={{ region: 'Central Luzon', province: 'Bulacan' }} />);
   expect(screen.getByText('Pumili ng Barangay')).toBeInTheDocument();
-  expect(screen.getByDisplayValue('Central Luzon')).toBeInTheDocument();
+  expect(screen.getByText('Central Luzon')).toBeInTheDocument();
 });
 
 test('uses the mobile PSGC location identities for a newly selected address', async () => {
   const onSave = vi.fn();
   render(<AddAddressModal onClose={vi.fn()} onSave={onSave} />);
-  await screen.findByRole('option', { name: 'National Capital Region' });
-  const selectors = screen.getAllByRole('combobox');
-  fireEvent.change(selectors[1], { target: { value: 'National Capital Region' } });
-  await waitFor(() => expect(screen.getByRole('option', { name: 'Metro Manila' })).toBeInTheDocument());
-  fireEvent.change(selectors[2], { target: { value: 'Metro Manila' } });
-  await waitFor(() => expect(screen.getByRole('option', { name: 'Taguig' })).toBeInTheDocument());
-  fireEvent.change(selectors[3], { target: { value: 'Taguig' } });
-  await waitFor(() => expect(screen.getByRole('option', { name: 'Central Signal Village' })).toBeInTheDocument());
-  fireEvent.change(selectors[4], { target: { value: 'Central Signal Village' } });
+  await selectAddressOption('Region', 'Search region', 'National Capital Region');
+  await selectAddressOption('Province', 'Search province', 'Metro Manila');
+  await selectAddressOption('City / Municipality', 'Search city / municipality', 'Taguig');
+  await selectAddressOption('Barangay', 'Search barangay', 'Central Signal Village');
   fireEvent.change(screen.getByPlaceholderText('Full name'), { target: { value: 'Customer' } });
   fireEvent.change(screen.getByPlaceholderText('House/Block/Lot No., Street'), { target: { value: 'Test street' } });
   fireEvent.change(screen.getByPlaceholderText('4-digit ZIP code'), { target: { value: '1630' } });
@@ -119,5 +122,19 @@ test('rejects an overlong phone paste instead of silently truncating it', () => 
   fireEvent.click(screen.getByRole('button', { name: 'Save Address' }));
 
   expect(screen.getByRole('alert')).toHaveTextContent('Enter a Philippine mobile number');
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+test('rejects letters in the delivery phone number with a visible address error', () => {
+  const onSave = vi.fn();
+  render(<AddAddressModal onClose={vi.fn()} onSave={onSave} initialAddress={{
+    name: 'Customer', phone: '09123456789', region: 'Central Luzon', province: 'Bulacan',
+    city: 'Taguig', barangay: 'Central Signal Village', street: 'Test street', postalCode: '1630',
+  }} />);
+
+  fireEvent.change(screen.getByRole('textbox', { name: /Phone Number/ }), { target: { value: 'anlala mehn' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save Address' }));
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a Philippine mobile number such as 09123456789 or +639123456789.');
   expect(onSave).not.toHaveBeenCalled();
 });

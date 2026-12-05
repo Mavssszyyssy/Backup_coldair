@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import KeyboardAwareScrollView from "../ui/KeyboardAwareScrollView";
 import ScreenHeading from "../ui/ScreenHeading";
 import { TYPE, TOUCH } from "../../constants/theme";
+import { sanitizeUnsupportedTextInput } from "../../utils/textFieldValidation";
 
 export const BQ_COLORS = {
   accent: "#2563eb",
@@ -124,6 +125,6 @@ export function BoutiqueQuantityStepper({ value, onChange, max = 99, disabled = 
   </View>;
 }
 
-export function BoutiqueSearchInput({ value, onChangeText, placeholder }) { return <View style={{ flexDirection: "row", alignItems: "center", gap: BQ_SPACING.sm, borderWidth: 1, borderColor: BQ_COLORS.border, borderRadius: BQ_RADIUS.md, paddingHorizontal: BQ_SPACING.sm, backgroundColor: BQ_COLORS.surface }}><Ionicons name="search-outline" size={19} color={BQ_COLORS.inkMuted} /><TextInput maxLength={160} value={value} onChangeText={onChangeText} placeholder={placeholder} accessibilityLabel={placeholder || "Search"} placeholderTextColor={BQ_COLORS.inkMuted} style={[TYPE.body, { flex: 1, minHeight: TOUCH.minimum, color: BQ_COLORS.ink }]} /></View>; }
+export function BoutiqueSearchInput({ value, onChangeText, placeholder }) { return <View style={{ flexDirection: "row", alignItems: "center", gap: BQ_SPACING.sm, borderWidth: 1, borderColor: BQ_COLORS.border, borderRadius: BQ_RADIUS.md, paddingHorizontal: BQ_SPACING.sm, backgroundColor: BQ_COLORS.surface }}><Ionicons name="search-outline" size={19} color={BQ_COLORS.inkMuted} /><TextInput maxLength={160} value={value} onChangeText={(nextValue) => onChangeText?.(sanitizeUnsupportedTextInput(nextValue, value))} placeholder={placeholder} accessibilityLabel={placeholder || "Search"} placeholderTextColor={BQ_COLORS.inkMuted} style={[TYPE.body, { flex: 1, minHeight: TOUCH.minimum, color: BQ_COLORS.ink }]} /></View>; }
 
 export function BoutiqueSegmented({ options = [], value, onChange, disabled = false }) { return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: BQ_SPACING.xs }}>{options.map((option) => { const selected = option.value === value; return <Pressable key={option.value} disabled={disabled} onPress={() => onChange(option.value)} accessibilityRole="button" accessibilityState={{ selected, disabled }} accessibilityLabel={option.label} style={{ backgroundColor: selected ? BQ_COLORS.brand : BQ_COLORS.surface, borderRadius: BQ_RADIUS.pill, borderWidth: 1, borderColor: selected ? BQ_COLORS.brand : BQ_COLORS.border, paddingHorizontal: 12, paddingVertical: 8 }}><BoutiqueText variant="caption" color={selected ? "#fff" : BQ_COLORS.ink}>{option.label}</BoutiqueText></Pressable>; })}</ScrollView>; }

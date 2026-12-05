@@ -37,6 +37,9 @@ import ApplicationErrorBoundary from "./components/common/ApplicationErrorBounda
 import BackendConnectionBanner from "./components/common/BackendConnectionBanner";
 import LoadingSkeleton from "./components/common/LoadingSkeleton";
 import { translateText } from "./utils/customerI18n";
+import { sanitizeUnsupportedTextInput } from "./domain/textFieldValidation";
+import { sanitizePasswordInput } from "./domain/passwordStrength";
+import { sanitizePhoneFieldInput } from "./utils/phMobileValidation";
 import LoginPromptModal from "./components/common/LoginPromptModal";
 const Contact = lazyWithReload(() => import("./components/contact/Contact"), "Contact");
 const FaqPage = lazyWithReload(() => import("./components/faq/FaqPage"), "FaqPage");
@@ -123,6 +126,51 @@ export function AppContent() {
   const location = useLocation();
 
   useEffect(() => listenForNavigationIntent({ role: userRole, preloadData: primeNavigationData }), [userRole]);
+
+  useEffect(() => {
+    const isTextControl = (target) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+    const candidateWithInsertion = (target, inserted) => {
+      const start = target.selectionStart ?? target.value.length;
+      const end = target.selectionEnd ?? start;
+      return target.value.slice(0, start) + inserted + target.value.slice(end);
+    };
+    const rejectUnsupportedValue = (target, candidate) => {
+      const type = target instanceof HTMLInputElement ? target.type.toLowerCase() : "textarea";
+      let error = "";
+      if (type === "tel" && sanitizePhoneFieldInput(candidate, "") !== candidate) {
+        error = "Use digits and standard phone formatting only.";
+      } else if (type === "password" && target.autocomplete === "new-password" && sanitizePasswordInput(candidate, "") !== candidate) {
+        error = "New passwords cannot contain spaces, emojis, or invisible characters.";
+      } else if (["text", "email", "search", "url", "textarea"].includes(type) && sanitizeUnsupportedTextInput(candidate, "") !== candidate) {
+        error = "Emojis and unsupported characters are not allowed here.";
+      }
+      target.setCustomValidity(error);
+      return Boolean(error);
+    };
+    const onBeforeInput = (event) => {
+      const target = event.target;
+      if (!isTextControl(target) || !event.inputType?.startsWith("insert") || typeof event.data !== "string") return;
+      if (rejectUnsupportedValue(target, candidateWithInsertion(target, event.data))) event.preventDefault();
+    };
+    const onPaste = (event) => {
+      const target = event.target;
+      if (!isTextControl(target)) return;
+      const inserted = event.clipboardData?.getData("text");
+      if (typeof inserted === "string" && rejectUnsupportedValue(target, candidateWithInsertion(target, inserted))) event.preventDefault();
+    };
+    const onInput = (event) => {
+      const target = event.target;
+      if (isTextControl(target) && !rejectUnsupportedValue(target, target.value)) target.setCustomValidity("");
+    };
+    document.addEventListener("beforeinput", onBeforeInput, true);
+    document.addEventListener("paste", onPaste, true);
+    document.addEventListener("input", onInput, true);
+    return () => {
+      document.removeEventListener("beforeinput", onBeforeInput, true);
+      document.removeEventListener("paste", onPaste, true);
+      document.removeEventListener("input", onInput, true);
+    };
+  }, []);
 
   if (loading) {
     return <RouteLoading />;

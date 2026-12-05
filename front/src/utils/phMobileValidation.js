@@ -21,9 +21,16 @@ const VALID_PH_PREFIXES = new Set([
 
 export const FORMATTED_MOBILE_INPUT_MAX_LENGTH = 32;
 
+export function sanitizePhoneFieldInput(value = "", previousValue = "") {
+  const text = String(value ?? "");
+  return text.length <= FORMATTED_MOBILE_INPUT_MAX_LENGTH && /^\+?[\d ()-]*$/.test(text)
+    ? text
+    : String(previousValue ?? "");
+}
+
 export function canonicalizePhMobile(value = "") {
   const text = String(value ?? "").trim();
-  if (!/^\+?[\d\s()-]+$/.test(text)) return text;
+  if (!/^\+?[\d ()-]+$/.test(text)) return text;
   const digits = text.replace(/\D/g, "");
   if (text.startsWith("+") && !/^639\d{9}$/.test(digits)) return text;
   if (/^639\d{9}$/.test(digits)) return `09${digits.slice(3)}`;

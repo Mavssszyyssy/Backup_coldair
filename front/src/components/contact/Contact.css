@@ -188,6 +188,14 @@
     font-size: 12px;
 }
 
+.contact-field-error {
+    display: block;
+    margin-top: 6px;
+    color: #b91c1c;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
 .contact-mobile-service-note {
     margin-bottom: 22px;
     padding: 14px 16px;

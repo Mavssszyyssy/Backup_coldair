@@ -111,6 +111,17 @@ test("customer profile rejects invalid fields without claiming they were saved",
   expect(screen.queryByText("Saved Changes")).toBeNull();
 });
 
+test("customer profile rejects a spaced username without silently changing it", async () => {
+  await render(<CustomerSettingsScreen />);
+  await fireEvent.press(screen.getByRole("button", { name: "Edit" }));
+  const username = screen.getByLabelText("Username");
+  await fireEvent.changeText(username, "pat customer");
+  await fireEvent.press(screen.getByRole("button", { name: "Save Changes" }));
+  expect(username.props.value).toBe("pat customer");
+  expect(screen.getByText(/Username must be 3-30/)).toBeTruthy();
+  expect(mockUpdateAccount).not.toHaveBeenCalled();
+});
+
 test("account success notice disappears automatically after saving", async () => {
   mockUpdateAccount.mockResolvedValue({ success: true });
   await render(<CustomerSettingsScreen />);
@@ -178,10 +189,10 @@ test("customer mobile changes a password with current-password verification", as
   await render(<CustomerSettingsScreen />);
   await fireEvent.press(screen.getByRole("button", { name: "Reset Password" }));
   await fireEvent.changeText(screen.getByLabelText("Current Password"), "OldPass123!");
-  await fireEvent.changeText(screen.getByLabelText("New Password"), "Planet velvet 7 drift copper#");
-  await fireEvent.changeText(screen.getByLabelText("Confirm New Password"), "Planet velvet 7 drift copper#");
+  await fireEvent.changeText(screen.getByLabelText("New Password"), "PlanetVelvet7DriftCopper#");
+  await fireEvent.changeText(screen.getByLabelText("Confirm New Password"), "PlanetVelvet7DriftCopper#");
   await fireEvent.press(screen.getByRole("button", { name: "Reset Password" }));
-  await waitFor(() => expect(mockChangePassword).toHaveBeenCalledWith({ currentPassword: "OldPass123!", newPassword: "Planet velvet 7 drift copper#" }));
+  await waitFor(() => expect(mockChangePassword).toHaveBeenCalledWith({ currentPassword: "OldPass123!", newPassword: "PlanetVelvet7DriftCopper#" }));
   expect(await screen.findByText("Password changed successfully.")).toBeTruthy();
 });
 

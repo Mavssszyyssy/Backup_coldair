@@ -30,10 +30,10 @@ it('uses the same account identifier for recovery-code request and password rese
   expect(JSON.parse(apiRequest.mock.calls[0][1].body)).toEqual({ channel: 'email', identifier: 'tech.cavite.carl' });
   fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
   const passwords = document.querySelectorAll('input[type="password"]');
-  passwords.forEach((input) => fireEvent.change(input, { target: { value: 'Planet velvet 7 drift copper#' } }));
+  passwords.forEach((input) => fireEvent.change(input, { target: { value: 'PlanetVelvet7DriftCopper#' } }));
   fireEvent.click(screen.getByRole('button', { name: 'Reset password securely' }));
   await waitFor(() => expect(screen.getByText('Recovery complete')).toBeInTheDocument());
-  expect(JSON.parse(apiRequest.mock.calls[1][1].body)).toEqual({ channel: 'email', identifier: 'tech.cavite.carl', code: '123456', newPassword: 'Planet velvet 7 drift copper#' });
+  expect(JSON.parse(apiRequest.mock.calls[1][1].body)).toEqual({ channel: 'email', identifier: 'tech.cavite.carl', code: '123456', newPassword: 'PlanetVelvet7DriftCopper#' });
 });
 
 it('marks the password field, not the verification-code field, for an invalid password', async () => {
@@ -71,7 +71,7 @@ it('uses the shared demo email with a separate account login ID', async () => {
 
   fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '123456' } });
   const passwords = document.querySelectorAll('input[type="password"]');
-  passwords.forEach((input) => fireEvent.change(input, { target: { value: 'Planet velvet 7 drift copper#' } }));
+  passwords.forEach((input) => fireEvent.change(input, { target: { value: 'PlanetVelvet7DriftCopper#' } }));
   fireEvent.click(screen.getByRole('button', { name: 'Reset password securely' }));
 
   await waitFor(() => expect(screen.getByText('Recovery complete')).toBeInTheDocument());
@@ -80,6 +80,6 @@ it('uses the shared demo email with a separate account login ID', async () => {
     identifier: 'lanlords2025@gmail.com',
     accountLoginId: 'tech.cavite.carl',
     code: '123456',
-    newPassword: 'Planet velvet 7 drift copper#',
+    newPassword: 'PlanetVelvet7DriftCopper#',
   });
 });

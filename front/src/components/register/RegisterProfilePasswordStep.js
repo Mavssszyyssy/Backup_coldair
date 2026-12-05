@@ -48,15 +48,15 @@ export default function RegisterProfilePasswordStep({
   // Combine external and local errors
   const errors = { ...externalErrors, ...localErrors };
 
-  const nameRegex = /^[\p{L}\p{M} .'-]*$/u;
+  const nameRegex = /^[\p{L}\p{M} .’'-]*$/u;
 
   const handleNameChange = (field, value) => {
     if (nameRegex.test(value)) {
       // Auto-capitalize: capitalize first letter of each word
       const capitalized = value
-        .split(" ")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ");
+        .split(/( )/u)
+        .map((word) => word === " " ? word : word.charAt(0).toUpperCase() + word.slice(1))
+        .join("");
 
       onFieldChange(field, capitalized);
       if (localErrors[field]) {
@@ -66,6 +66,11 @@ export default function RegisterProfilePasswordStep({
           return next;
         });
       }
+    } else {
+      setLocalErrors((prev) => ({
+        ...prev,
+        [field]: "Use letters, spaces, apostrophes, periods, or hyphens only.",
+      }));
     }
   };
 

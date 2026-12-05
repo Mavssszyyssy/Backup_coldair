@@ -46,3 +46,22 @@ it('includes Parañaque at signup and resolves a saved address even if its baran
     municipalityCode: '137604000', submunicipalityCode: '137604001',
   });
 });
+
+it('keeps address options in A-to-Z order from live data and offline fallback data', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url) => ({
+    ok: true,
+    json: async () => url.endsWith('/regions')
+      ? [{ name: 'Zulu Region', code: 'z' }, { name: 'Alpha Region', code: 'a' }]
+      : [],
+  })));
+  const live = await service.psgcRegions();
+  expect(live.map((item) => item.name)).toEqual(['Alpha Region', 'Zulu Region']);
+
+  vi.resetModules();
+  service = await import('./psgcAddressService');
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Offline')));
+  const fallback = await service.psgcRegions();
+  expect(fallback.map((item) => item.name)).toEqual(
+    fallback.map((item) => item.name).slice().sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' })),
+  );
+});

@@ -188,6 +188,9 @@ function CartSidebar({
             cart.map((item) => {
               const IconComp = productThumbIcon(item);
               const isSelected = selectedItems.has(item.id);
+              const quantity = Number(item.quantity || 1);
+              const stock = Number(item.stock);
+              const atStockLimit = Number.isFinite(stock) && stock >= 0 && quantity >= stock;
               return (
                 <div
                   key={item.id}
@@ -279,16 +282,18 @@ function CartSidebar({
                         }}
                       >
                         <button
-                          onClick={() =>
-                            onUpdateQuantity(item.id, item.quantity - 1)
-                          }
+                          type="button"
+                          aria-label={`Decrease ${item.name} quantity`}
+                          disabled={quantity <= 1}
+                          onClick={() => onUpdateQuantity(item.id, quantity - 1)}
                           style={{
                             background: "none",
                             border: "none",
-                            cursor: "pointer",
+                            cursor: quantity <= 1 ? "not-allowed" : "pointer",
                             padding: "4px",
                             display: "flex",
-                            color: "#475569",
+                            color: quantity <= 1 ? "#94a3b8" : "#475569",
+                            opacity: quantity <= 1 ? 0.5 : 1,
                           }}
                         >
                           <Minus size={14} weight="bold" />
@@ -302,19 +307,21 @@ function CartSidebar({
                             textAlign: "center",
                           }}
                         >
-                          {item.quantity}
+                          {quantity}
                         </span>
                         <button
-                          onClick={() =>
-                            onUpdateQuantity(item.id, item.quantity + 1)
-                          }
+                          type="button"
+                          aria-label={`Increase ${item.name} quantity`}
+                          disabled={atStockLimit}
+                          onClick={() => onUpdateQuantity(item.id, quantity + 1)}
                           style={{
                             background: "none",
                             border: "none",
-                            cursor: "pointer",
+                            cursor: atStockLimit ? "not-allowed" : "pointer",
                             padding: "4px",
                             display: "flex",
-                            color: "#475569",
+                            color: atStockLimit ? "#94a3b8" : "#475569",
+                            opacity: atStockLimit ? 0.5 : 1,
                           }}
                         >
                           <Plus size={14} weight="bold" />

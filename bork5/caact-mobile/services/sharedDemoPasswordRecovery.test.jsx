@@ -37,14 +37,14 @@ test("shared demo email recovery sends and resets for one explicit account login
   ));
 
   await fireEvent.changeText(screen.getByLabelText("Reset Code"), "123456");
-  await fireEvent.changeText(screen.getByLabelText("New Password"), "Planet velvet 7 drift copper#");
-  await fireEvent.changeText(screen.getByLabelText("Confirm New Password"), "Planet velvet 7 drift copper#");
+  await fireEvent.changeText(screen.getByLabelText("New Password"), "PlanetVelvet7DriftCopper#");
+  await fireEvent.changeText(screen.getByLabelText("Confirm New Password"), "PlanetVelvet7DriftCopper#");
   await fireEvent.press(screen.getByRole("button", { name: "Reset Password" }));
 
   await waitFor(() => expect(resetPassword).toHaveBeenCalledWith(
     "lanlords2025@gmail.com",
     "123456",
-    "Planet velvet 7 drift copper#",
+    "PlanetVelvet7DriftCopper#",
     "email",
     "tech.cavite.carl",
   ));

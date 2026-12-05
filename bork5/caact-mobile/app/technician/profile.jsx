@@ -125,6 +125,7 @@ export default function TechProfile() {
   const displayName = getDisplayName(current);
   const [alias, setAlias] = useState(current?.alias || "");
   const [phone, setPhone] = useState(canonicalizePhMobile(current?.phone || ""));
+  const [phoneEntryError, setPhoneEntryError] = useState("");
   const [password, setPassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -161,7 +162,16 @@ export default function TechProfile() {
     setIsEditing(false);
     setAlias(savedAlias);
     setPhone(savedPhone);
+    setPhoneEntryError("");
   }, [savedAlias, savedPhone]);
+
+  const updatePhone = (value) => {
+    const nextPhone = sanitizeLocalPhMobileInput(value, phone);
+    setPhone(nextPhone);
+    setPhoneEntryError(nextPhone === phone && value !== phone
+      ? "Enter a Philippine mobile number using digits and standard formatting only."
+      : "");
+  };
 
   const editing = isEditing || isChangingPassword;
   const dirty = isChangingPassword
@@ -188,8 +198,7 @@ export default function TechProfile() {
   const handleSave = async () => {
     if (saveInFlight.current) return;
     const nextAlias = alias.trim();
-    if (nextAlias.toLowerCase() !== String(current?.alias || "").trim().toLowerCase() &&
-      !/^[a-z0-9_.-]{3,30}$/i.test(nextAlias)) {
+    if (alias !== String(current?.alias || "") && !/^[a-z0-9_.-]{3,30}$/i.test(alias)) {
       Alert.alert(t("Invalid username"), t("Username must be 3-30 letters, numbers, dots, underscores, or hyphens."));
       return;
     }
@@ -297,8 +306,8 @@ export default function TechProfile() {
       {isChangingPassword ? <Card>
         <ProfileSectionHeader title={t("Reset Password")} description={t("Verify your current password and choose a new one.")} />
         <PasswordField label={t("Current Password")} value={currentPassword} onChangeText={setCurrentPassword} editable={!saving} />
-        <PasswordField label={t("New Password")} value={password} onChangeText={setPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements editable={!saving} />
-        <PasswordField label={t("Confirm New Password")} value={confirmPassword} onChangeText={setConfirmPassword} editable={!saving} />
+        <PasswordField label={t("New Password")} value={password} onChangeText={setPassword} passwordIdentity={getPasswordIdentity(current)} translate={t} showRequirements enforcePolicy editable={!saving} />
+        <PasswordField label={t("Confirm New Password")} value={confirmPassword} onChangeText={setConfirmPassword} enforcePolicy editable={!saving} />
       </Card> : !isEditing ? (
         <>
           <Card>
@@ -358,9 +367,10 @@ export default function TechProfile() {
           <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t}
             label={t("Contact Number")}
             value={phone}
-            onChangeText={(value) => setPhone((previous) => sanitizeLocalPhMobileInput(value, previous))}
+            onChangeText={updatePhone}
             keyboardType="phone-pad"
             placeholder="09XXXXXXXXX"
+            error={phoneEntryError ? t(phoneEntryError) : ""}
             showKeyboardDone
             editable={!saving}
           />

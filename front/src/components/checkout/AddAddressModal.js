@@ -1,4 +1,5 @@
 import SearchableSelect from "../common/SearchableSelect";
+import AddressSearchSelect from "../common/AddressSearchSelect";
 import { useEffect, useId, useState } from 'react';
 import { resolveSavedAddressCodes } from '../../domain/location/psgcAddressService';
 import { useAddressOptions } from '../../domain/location/useAddressOptions';
@@ -7,6 +8,7 @@ import {
   validatePostalCodeForAddress,
 } from '../../domain/location/postalCodeValidation';
 import { translateText } from '../../utils/customerI18n';
+import { sanitizeUnsupportedTextInput, validateHumanText } from '../../domain/textFieldValidation';
 import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, validateDeliveryPhone } from '../../utils/phMobileValidation';
 import './AddAddressModal.css';
 
@@ -16,10 +18,18 @@ const includeSavedLocation = (options, savedValue) =>
 const validateAddress = (address) => {
   const errors = [];
   if (!address.name?.trim()) errors.push('Recipient name is required.');
+  else {
+    const nameError = validateHumanText(address.name, { max: 60, label: 'Recipient name', kind: 'person' });
+    if (nameError) errors.push(nameError);
+  }
   if (!address.region?.trim()) errors.push('Region is required.');
   if (!address.province?.trim()) errors.push('Province is required.');
   if (!address.barangay?.trim()) errors.push('Barangay is required.');
   if (!address.street?.trim()) errors.push('Street address is required.');
+  else {
+    const streetError = validateHumanText(address.street, { max: 180, label: 'Street address', kind: 'address' });
+    if (streetError) errors.push(streetError);
+  }
   if (!address.city?.trim()) errors.push('City is required.');
   const phoneError = validateDeliveryPhone(address.phone);
   if (phoneError) errors.push(phoneError);
@@ -79,6 +89,7 @@ function AddAddressModal({
   }, [initialAddress]);
 
   const setAddressField = (field, value) => {
+    if (['label', 'street'].includes(field)) value = sanitizeUnsupportedTextInput(value, address[field]);
     if (serverMessage) setServerMessage('');
     setAddress((prev) => {
       if (field === 'region') {
@@ -194,42 +205,22 @@ function AddAddressModal({
           <div className="address-editor-grid">
             <div className="address-editor-field">
               <label htmlFor="address-editor-region">{t('Region')} *</label>
-              <SearchableSelect id="address-editor-region" value={address.region} onChange={(e) => setAddressField('region', e.target.value)}>
-                <option value="">{t('Select Region')}</option>
-                {regions.map((region) => (
-                  <option key={region.code || region.name} value={region.name}>{region.name}</option>
-                ))}
-              </SearchableSelect>
+              <AddressSearchSelect id="address-editor-region" label={t('Region')} value={address.region} placeholder={t('Select Region')} options={regions.map((region) => ({ value: region.name, label: region.name }))} language={language} onChange={(value) => setAddressField('region', value)} />
             </div>
             <div className="address-editor-field">
               <label htmlFor="address-editor-province">{t('Province')} *</label>
-              <SearchableSelect id="address-editor-province" value={address.province} onChange={(e) => setAddressField('province', e.target.value)} disabled={!address.region}>
-                <option value="">{t('Select Province')}</option>
-                {provinces.map((province) => (
-                  <option key={province.code || province.name} value={province.name}>{province.name}</option>
-                ))}
-              </SearchableSelect>
+              <AddressSearchSelect id="address-editor-province" label={t('Province')} value={address.province} placeholder={t('Select Province')} options={provinces.map((province) => ({ value: province.name, label: province.name }))} disabled={!address.region} language={language} onChange={(value) => setAddressField('province', value)} />
             </div>
           </div>
 
           <div className="address-editor-grid">
             <div className="address-editor-field">
               <label htmlFor="address-editor-city">{t('City / Municipality')} *</label>
-              <SearchableSelect id="address-editor-city" value={address.city} onChange={(e) => setAddressField('city', e.target.value)} disabled={!address.province}>
-                <option value="">{t('Select City / Municipality')}</option>
-                {cities.map((city) => (
-                  <option key={city.code || city.name} value={city.name}>{city.name}</option>
-                ))}
-              </SearchableSelect>
+              <AddressSearchSelect id="address-editor-city" label={t('City / Municipality')} value={address.city} placeholder={t('Select City / Municipality')} options={cities.map((city) => ({ value: city.name, label: city.name }))} disabled={!address.province} language={language} onChange={(value) => setAddressField('city', value)} />
             </div>
             <div className="address-editor-field">
               <label htmlFor="address-editor-barangay">{t('Barangay')} *</label>
-              <SearchableSelect id="address-editor-barangay" value={address.barangay} onChange={(e) => setAddressField('barangay', e.target.value)} disabled={!address.city}>
-                <option value="">{t('Select Barangay')}</option>
-                {barangays.map((barangay) => (
-                  <option key={barangay.code || barangay.name} value={barangay.name}>{barangay.name}</option>
-                ))}
-              </SearchableSelect>
+              <AddressSearchSelect id="address-editor-barangay" label={t('Barangay')} value={address.barangay} placeholder={t('Select Barangay')} options={barangays.map((barangay) => ({ value: barangay.name, label: barangay.name }))} disabled={!address.city} language={language} onChange={(value) => setAddressField('barangay', value)} />
             </div>
           </div>
 
@@ -267,7 +258,7 @@ function AddAddressModal({
                 value={address.phone}
                 autoComplete="tel"
                 maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH}
-                onChange={(e) => setAddressField('phone', e.target.value)}
+              onChange={(e) => setAddressField('phone', e.target.value)}
               />
             </div>
           </div>

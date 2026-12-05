@@ -98,8 +98,8 @@ test("profile requires verified email and never infers staff role from email", a
   await fireEvent.press(view.getByText("Continue to delivery address"));
   expect(view.getByText(/unrelated to your username/i)).toBeTruthy();
   expect(mockPush).not.toHaveBeenCalled();
-  await fireEvent.changeText(view.getByLabelText("Password"), "f9 Qp4 m");
-  await fireEvent.changeText(view.getByLabelText("Confirm Password"), "f9 Qp4 m");
+  await fireEvent.changeText(view.getByLabelText("Password"), "f9Qp4rmA");
+  await fireEvent.changeText(view.getByLabelText("Confirm Password"), "f9Qp4rmA");
   expect(view.getByText("Add a symbol such as !, @, or #.")).toBeTruthy();
   await fireEvent.press(view.getByText("Continue to delivery address"));
   expect(mockPush).not.toHaveBeenCalled();
@@ -110,12 +110,51 @@ test("profile requires verified email and never infers staff role from email", a
   expect(view.queryByText(/Role detected/)).toBeNull();
 });
 
+test("profile preserves and rejects a spaced username instead of silently removing spaces", async () => {
+  const view = await renderStep(SignUpStep2);
+  await act(async () => updateDraftForTest({
+    legalConsent: { app: true, service: true, warranty: true, privacy: true },
+    email: "customer@example.com", emailVerified: true, registrationVerificationToken: "proof",
+  }));
+  await fireEvent.changeText(view.getByPlaceholderText("First name"), "Ana");
+  await fireEvent.changeText(view.getByPlaceholderText("Last name"), "Santos");
+  await fireEvent.changeText(view.getByLabelText("Username"), "customer alias");
+  await fireEvent.changeText(view.getByLabelText("Password"), "PlanetVelvet7DriftCopper#");
+  await fireEvent.changeText(view.getByLabelText("Confirm Password"), "PlanetVelvet7DriftCopper#");
+  await fireEvent.press(view.getByText("Continue to delivery address"));
+  expect(view.getByLabelText("Username").props.value).toBe("customer alias");
+  expect(view.getByText("Username may only use letters, numbers, dot, underscore, and hyphen.")).toBeTruthy();
+  expect(mockAlias).not.toHaveBeenCalled();
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+test("profile name rejects digits and unsupported characters before account creation", async () => {
+  const view = await renderStep(SignUpStep2);
+  await act(async () => updateDraftForTest({
+    legalConsent: { app: true, service: true, warranty: true, privacy: true },
+    email: "customer@example.com", emailVerified: true, registrationVerificationToken: "proof",
+  }));
+  await fireEvent.changeText(view.getByPlaceholderText("First name"), "Ana123");
+  await fireEvent.changeText(view.getByPlaceholderText("Last name"), "Santos");
+  await fireEvent.changeText(view.getByLabelText("Username"), "ana.santos");
+  await fireEvent.changeText(view.getByLabelText("Password"), "PlanetVelvet7DriftCopper#");
+  await fireEvent.changeText(view.getByLabelText("Confirm Password"), "PlanetVelvet7DriftCopper#");
+  await fireEvent.press(view.getByText("Continue to delivery address"));
+  expect(view.getByText(/First name cannot contain numbers/i)).toBeTruthy();
+  expect(mockPush).not.toHaveBeenCalled();
+
+  await fireEvent.changeText(view.getByPlaceholderText("First name"), "Ana 😀");
+  expect(view.getByPlaceholderText("First name").props.value).toBe("Ana123");
+  expect(view.getByText("Emojis and unsupported characters are not allowed here.")).toBeTruthy();
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
 test("optional address can be skipped and registration keeps legal and email proof", async () => {
   const view = await renderStep(SignUpStep3);
   await act(async () => updateDraftForTest({
     legalConsent: { app: true, service: true, warranty: true, privacy: true },
     email: "customer@example.com", emailVerified: true, registrationVerificationToken: "email-proof",
-    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "Saffron window orbit trampoline7!",
+    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "PlanetVelvet7DriftCopper#",
   }));
   await fireEvent.press(view.getByText("Skip for now"));
   await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(expect.objectContaining({
@@ -133,7 +172,7 @@ test("only the selected address action shows progress during registration", asyn
   await act(async () => updateDraftForTest({
     legalConsent: { app: true, service: true, warranty: true, privacy: true },
     email: "customer@example.com", emailVerified: true, registrationVerificationToken: "email-proof",
-    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "Saffron window orbit trampoline7!",
+    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "PlanetVelvet7DriftCopper#",
   }));
   fireEvent.press(view.getByText("Skip for now"));
   await waitFor(() => expect(view.getByText("Creating account...")).toBeTruthy());
@@ -148,7 +187,7 @@ test("creating with an address requires complete location fields", async () => {
   await act(async () => updateDraftForTest({
     legalConsent: { app: true, service: true, warranty: true, privacy: true },
     email: "customer@example.com", emailVerified: true, registrationVerificationToken: "email-proof",
-    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "Saffron window orbit trampoline7!",
+    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "PlanetVelvet7DriftCopper#",
   }));
   await fireEvent.press(view.getByText("Save Location"));
   expect(mockRegister).not.toHaveBeenCalled();
@@ -160,7 +199,7 @@ test("a signup delivery address requires a mobile number and submits a canonical
   await act(async () => updateDraftForTest({
     legalConsent: { app: true, service: true, warranty: true, privacy: true },
     email: "customer@example.com", emailVerified: true, registrationVerificationToken: "email-proof",
-    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "Saffron window orbit trampoline7!",
+    name_first: "Ana", name_last: "Santos", alias: "test.customer", password: "PlanetVelvet7DriftCopper#",
   }));
   for (const [placeholder, option] of [
     ["Select region", "CALABARZON"], ["Select province", "Cavite"],

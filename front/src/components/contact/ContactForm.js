@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../config/api";
 import { useUser } from "../../context/UserContext";
 import { validateEmailForSubmission } from "../../domain/emailPolicy";
+import { sanitizeUnsupportedTextInput } from "../../domain/textFieldValidation";
+import { sanitizePhoneFieldInput } from "../../utils/phMobileValidation";
 import {
-  countInquiryWords, validateContactInquiry, validateContactName, CONTACT_NAME_MAX_CHARACTERS,
+  countInquiryWords, validateContactInquiry, validateContactName, validateContactPhone, CONTACT_NAME_MAX_CHARACTERS,
   MESSAGE_MAX_CHARACTERS, MESSAGE_MAX_WORDS, SUBJECT_MAX_CHARACTERS, SUBJECT_MAX_WORDS,
 } from "../../domain/contactInquiryValidation";
 import { translateText } from "../../utils/customerI18n";
@@ -33,6 +35,7 @@ function ContactForm() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [inputErrors, setInputErrors] = useState({});
   const [confirmation, setConfirmation] = useState(null);
   const subjectWords = countInquiryWords(formData.subject);
   const messageWords = countInquiryWords(formData.message);
@@ -49,6 +52,19 @@ function ContactForm() {
   }, [user]);
 
   const update = (field, value) => {
+    if (field === "name" && sanitizeUnsupportedTextInput(value, formData.name) !== value) {
+      setInputErrors((previous) => ({ ...previous, name: "Emojis and unsupported characters are not allowed here." }));
+      return;
+    }
+    if (field === "phone" && sanitizePhoneFieldInput(value, formData.phone) !== value) {
+      setInputErrors((previous) => ({ ...previous, [field]: "Phone number may contain digits and phone formatting characters only." }));
+      return;
+    }
+    if (["subject", "message"].includes(field) && sanitizeUnsupportedTextInput(value, formData[field], { multiline: field === "message" }) !== value) {
+      setInputErrors((previous) => ({ ...previous, [field]: "Emojis and unsupported characters are not allowed here." }));
+      return;
+    }
+    setInputErrors((previous) => ({ ...previous, [field]: "" }));
     setError("");
     setConfirmation(null);
     setFormData((current) => ({ ...current, [field]: value }));
@@ -59,7 +75,12 @@ function ContactForm() {
     if (submissionInFlight.current) return;
     setError("");
     setConfirmation(null);
-    const inquiryError = validateContactInquiry(formData) || validateContactName(formData.name);
+    const inputError = Object.values(inputErrors).find(Boolean);
+    if (inputError) {
+      setError(inputError);
+      return;
+    }
+    const inquiryError = validateContactInquiry(formData) || validateContactName(formData.name) || validateContactPhone(formData.phone);
     if (inquiryError) {
       setError(inquiryError);
       return;
@@ -110,7 +131,8 @@ function ContactForm() {
         <div className="form-row">
           <div className="form-group">
             <label htmlFor="contact-name">{t("Your Name")} *</label>
-            <input id="contact-name" type="text" value={formData.name} onChange={(event) => update("name", event.target.value)} maxLength={CONTACT_NAME_MAX_CHARACTERS} disabled={submitting} required />
+            <input id="contact-name" type="text" value={formData.name} onChange={(event) => update("name", event.target.value)} maxLength={CONTACT_NAME_MAX_CHARACTERS} disabled={submitting} required aria-invalid={Boolean(inputErrors.name) || undefined} />
+            {inputErrors.name ? <small className="contact-field-error" role="alert">{t(inputErrors.name)}</small> : null}
           </div>
           <div className="form-group">
             <label htmlFor="contact-email">{t("Email Address")} *</label>
@@ -121,6 +143,7 @@ function ContactForm() {
           <div className="form-group">
             <label htmlFor="contact-phone">{t("Phone Number")}</label>
             <input id="contact-phone" type="tel" placeholder="09XX XXX XXXX" value={formData.phone} onChange={(event) => update("phone", event.target.value)} maxLength={30} disabled={submitting} />
+            {inputErrors.phone ? <small className="contact-field-error" role="alert">{t(inputErrors.phone)}</small> : null}
           </div>
           <div className="form-group">
             <label htmlFor="contact-category">{t("What can we help with?")} *</label>
@@ -133,11 +156,13 @@ function ContactForm() {
           <label htmlFor="contact-subject">{t("Subject")} *</label>
           <input id="contact-subject" type="text" placeholder={t("Briefly describe what you need")} value={formData.subject} onChange={(event) => update("subject", event.target.value)} maxLength={SUBJECT_MAX_CHARACTERS} disabled={submitting} aria-describedby="contact-subject-count" aria-invalid={subjectWords > SUBJECT_MAX_WORDS || undefined} required />
           <small id="contact-subject-count" className="contact-character-count">{countLabel(subjectWords, SUBJECT_MAX_WORDS, formData.subject.length, SUBJECT_MAX_CHARACTERS)}</small>
+          {inputErrors.subject ? <small className="contact-field-error" role="alert">{t(inputErrors.subject)}</small> : null}
         </div>
         <div className="form-group">
           <label htmlFor="contact-message">{t("Message")} *</label>
           <textarea id="contact-message" rows="5" placeholder={t("Include any order number, AC model, or other details that will help us assist you.")} value={formData.message} onChange={(event) => update("message", event.target.value)} maxLength={MESSAGE_MAX_CHARACTERS} disabled={submitting} aria-describedby="contact-message-count" aria-invalid={messageWords > MESSAGE_MAX_WORDS || undefined} required />
           <small id="contact-message-count" className="contact-character-count">{countLabel(messageWords, MESSAGE_MAX_WORDS, formData.message.length, MESSAGE_MAX_CHARACTERS)}</small>
+          {inputErrors.message ? <small className="contact-field-error" role="alert">{t(inputErrors.message)}</small> : null}
         </div>
         <button type="submit" className="submit-btn" disabled={submitting}>{t(submitting ? "Sending…" : "Send to Support")}</button>
       </form>

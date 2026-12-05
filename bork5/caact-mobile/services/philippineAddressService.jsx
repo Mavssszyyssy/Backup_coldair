@@ -30,9 +30,12 @@ function safeParse(value, fallback) {
   }
 }
 
+const sortLocations = (items) => items.slice().sort((left, right) =>
+  String(left.displayName || left.name || "").localeCompare(String(right.displayName || right.name || ""), undefined, { sensitivity: "base" }));
+
 async function loadList(cacheKey, endpoint, normalize, fallback = []) {
   const cached = safeParse(await AsyncStorage.getItem(cacheKey).catch(() => null), null);
-  const savedItems = Array.isArray(cached?.items) ? cached.items : [];
+  const savedItems = Array.isArray(cached?.items) ? sortLocations(cached.items) : [];
   if (savedItems.length && Date.now() - cached.savedAt < CACHE_MAX_AGE) return savedItems;
 
   const controller = new AbortController();
@@ -46,7 +49,7 @@ async function loadList(cacheKey, endpoint, normalize, fallback = []) {
       ? payload
           .map(normalize)
           .filter((item) => item.code && item.name)
-          .sort((left, right) => left.displayName.localeCompare(right.displayName))
+          .sort((left, right) => left.displayName.localeCompare(right.displayName, undefined, { sensitivity: "base" }))
       : [];
     if (items.length) {
       await AsyncStorage.setItem(cacheKey, JSON.stringify({ items, savedAt: Date.now() })).catch(() => {});
@@ -58,7 +61,7 @@ async function loadList(cacheKey, endpoint, normalize, fallback = []) {
     clearTimeout(timeout);
   }
 
-  return savedItems.length ? savedItems : fallback;
+  return savedItems.length ? savedItems : sortLocations(fallback);
 }
 
 const normalizeRegion = (item = {}) => ({

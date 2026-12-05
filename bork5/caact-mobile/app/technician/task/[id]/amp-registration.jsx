@@ -21,6 +21,7 @@ import { resolveInventoryQrSerial } from "../../../../services/qrLookupService";
 import { isInstallationWorkOrder, ROOM_SIZE_OPTIONS } from "../../../../services/technicianTaskLogic";
 import { subscribeBackendRecovery } from "../../../../services/backendConnectionState";
 import { useInterfaceLanguage } from "../../../../hooks/useInterfaceLanguage";
+import { sanitizeUnsupportedTextInput } from "../../../../utils/textFieldValidation";
 
 const taskSerials = (task = {}) => {
   const progressSerials = task?.registrationProgress?.requiredSerials;
@@ -273,7 +274,7 @@ export default function AmpRegistrationScreen() {
               <TextInput
                 maxLength={1024}
                 value={manualSerial}
-                onChangeText={setManualSerial}
+                onChangeText={(value) => setManualSerial((previous) => sanitizeUnsupportedTextInput(value, previous))}
                 placeholder={t("Enter the assigned serial number")}
                 placeholderTextColor={COLORS.textMuted}
                 autoCapitalize="characters"

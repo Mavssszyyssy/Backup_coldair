@@ -21,7 +21,7 @@ import {
 
 function sanitizeAccountPhone(value, previousValue = "") {
   const text = String(value ?? "").trim();
-  if (!/^[+\d\s()-]*$/.test(text)) return previousValue;
+  if (!/^[+\d ()-]*$/.test(text)) return previousValue;
   const digits = text.replace(/\D/g, "");
   if (/^\+?639\d{9}$/.test(text.replace(/[\s()-]/g, ""))) {
     return `09${digits.slice(-9)}`;
@@ -85,14 +85,15 @@ function GeneralProfileSettings({ user, onUpdateProfile }) {
   };
 
   const handleAliasBlur = async () => {
-    const requestedAlias = formData.alias.trim();
-    const savedAlias = String(user?.alias || "").trim().toLowerCase();
-    if (!requestedAlias || requestedAlias.toLowerCase() === savedAlias) {
+    const requestedAlias = formData.alias;
+    const savedAlias = String(user?.alias || "");
+    if (!requestedAlias || requestedAlias === savedAlias) {
       setAliasStatus(null);
       return;
     }
-    if (requestedAlias.length < 2) {
-      setAliasStatus("taken"); // Treat as invalid
+    if (!/^[a-z0-9._-]{3,30}$/i.test(requestedAlias)) {
+      setAliasStatus(null);
+      setErrors((prev) => ({ ...prev, alias: "Username must be 3-30 letters, numbers, dots, underscores, or hyphens." }));
       return;
     }
 
@@ -113,12 +114,18 @@ function GeneralProfileSettings({ user, onUpdateProfile }) {
     const lastNameError = validatePersonName(formData.name_last, "Last name");
     const suffixError = validateAccountSuffix(formData.suffix);
     const phoneError = validateLocalPhMobile(formData.phone);
-    if (firstNameError || lastNameError || suffixError || phoneError) {
+    const savedAlias = String(user?.alias || "");
+    const aliasChanged = formData.alias !== savedAlias;
+    const aliasError = aliasChanged && !/^[a-z0-9._-]{3,30}$/i.test(formData.alias)
+      ? "Username must be 3-30 letters, numbers, dots, underscores, or hyphens."
+      : "";
+    if (firstNameError || lastNameError || suffixError || phoneError || aliasError) {
       setErrors({
         name_first: firstNameError,
         name_last: lastNameError,
         suffix: suffixError,
         phone: phoneError,
+        alias: aliasError,
       });
       return;
     }

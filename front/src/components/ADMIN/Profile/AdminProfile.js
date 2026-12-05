@@ -5,7 +5,7 @@ import AdminLayout from '../Common/AdminLayout';
 import AccountSecurityManagement from '../../security/AccountSecurityManagement';
 import { loadBranchNetwork } from '../../../domain/branches/branchNetworkStorage';
 import { getSessionActiveBranch } from '../../../utils/authSession';
-import { sanitizeLocalPhMobileInput, validateLocalPhMobile } from '../../../utils/phMobileValidation';
+import { validateLocalPhMobile } from '../../../utils/phMobileValidation';
 import { FULL_NAME_MAX_LENGTH, validateFullName } from '../../../domain/personNameValidation';
 import { formatBusinessDateTime } from '../../../utils/dateTime';
 import useAutoDismissMessage from '../../../hooks/useAutoDismissMessage';
@@ -111,7 +111,12 @@ const AdminProfile = () => {
                 value={form.phone}
                 disabled={saving}
                 onChange={(event) => {
-                  setForm((prev) => ({ ...prev, phone: sanitizeLocalPhMobileInput(event.target.value) }));
+                  const value = event.target.value;
+                  if (!/^\d*$/.test(value)) {
+                    setPhoneError('Phone number must contain digits only.');
+                    return;
+                  }
+                  setForm((prev) => ({ ...prev, phone: value.slice(0, 11) }));
                   setPhoneError('');
                 }}
                 placeholder={t("09XXXXXXXXX")}

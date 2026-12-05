@@ -8,6 +8,17 @@ export const EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE = "This email domain is not allowe
 export const FORMATTED_MOBILE_INPUT_MAX_LENGTH = 32;
 export const ACCOUNT_SUFFIX_MAX_LENGTH = 12;
 
+export function sanitizePersonNameInput(value = "") {
+  return String(value || "").replace(/[^\p{L}\p{M}’'.\- ]/gu, "");
+}
+
+export function sanitizePhoneFieldInput(value = "", previousValue = "") {
+  const text = String(value ?? "");
+  return text.length <= FORMATTED_MOBILE_INPUT_MAX_LENGTH && /^\+?[\d ()-]*$/.test(text)
+    ? text
+    : String(previousValue ?? "");
+}
+
 export function validateAccountSuffix(value = "") {
   const suffix = String(value ?? "").trim();
   if (!suffix) return "";
@@ -27,7 +38,7 @@ export function normalizePhone(value = "") {
 
 export function canonicalizePhMobile(value = "") {
   const text = String(value ?? "").trim();
-  if (!/^\+?[\d\s()-]+$/.test(text)) return text;
+  if (!/^\+?[\d ()-]+$/.test(text)) return text;
   const digits = normalizePhone(text);
   if (text.startsWith("+") && !/^639\d{9}$/.test(digits)) return text;
   if (/^639\d{9}$/.test(digits)) return `09${digits.slice(3)}`;
@@ -53,7 +64,7 @@ export function sanitizeLocalPhMobileInput(value = "", previousValue = "") {
   const text = String(value ?? "");
   const canonical = canonicalizePhMobile(text);
   if (/^09\d{9}$/.test(canonical)) return canonical;
-  if (!/^[\d\s()-]*$/.test(text)) return previousValue;
+  if (!/^[\d ()-]*$/.test(text)) return previousValue;
   const digits = normalizePhone(text);
   return digits.length <= 11 ? digits : previousValue;
 }
@@ -75,11 +86,21 @@ export function validatePersonName(value, fieldLabel = "Name", { required = true
     return required ? `${fieldLabel} is required.` : "";
   }
 
+  const words = text.toLocaleLowerCase().match(/[\p{L}\p{M}]+/gu) || [];
+  if (words.some((word, index) => (
+    (index >= 2 && word === words[index - 1] && word === words[index - 2]) ||
+    (index >= 3 && word === words[index - 2] && words[index - 1] === words[index - 3])
+  ))) return `${fieldLabel} contains repeated words.`;
+
+  if (/[^\S ]| {2,}/u.test(text)) {
+    return `${fieldLabel} may use single spaces between name parts.`;
+  }
+
   if (/\d/.test(text)) {
     return `${fieldLabel} cannot contain numbers.`;
   }
 
-  if (!text.split(/\s+/u).every((part) => /^[\p{L}\p{M}]+(?:[’'-][\p{L}\p{M}]+)*\.?$/u.test(part))) {
+  if (!text.split(" ").every((part) => /^[\p{L}\p{M}]+(?:[’'-][\p{L}\p{M}]+)*\.?$/u.test(part))) {
     return `${fieldLabel} can only use letters, spaces, apostrophes, periods, and hyphens.`;
   }
 
@@ -94,12 +115,6 @@ export function validatePersonName(value, fieldLabel = "Name", { required = true
   if (/(.)\1{4,}/iu.test(text)) {
     return `${fieldLabel} contains too many repeated characters.`;
   }
-
-  const words = text.toLocaleLowerCase().match(/[\p{L}\p{M}]+/gu) || [];
-  if (words.some((word, index) => (
-    (index >= 2 && word === words[index - 1] && word === words[index - 2]) ||
-    (index >= 3 && word === words[index - 2] && words[index - 1] === words[index - 3])
-  ))) return `${fieldLabel} contains repeated words.`;
 
   return validateHumanText(text, { max: maxLength, label: fieldLabel, kind: "person" });
 }
@@ -129,6 +144,17 @@ export function validateEmail(email, activeDomains = null) {
     if (!allowed) return EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE;
   }
 
+  return "";
+}
+
+export function validateRecoveryIdentifier(value = "") {
+  const identifier = String(value || "").trim();
+  if (!identifier) return "Email or account login ID is required.";
+  if (identifier.includes("@")) return validateEmail(identifier);
+  if (/^[a-z0-9][a-z0-9.-]*\.(?:com|net|org|edu|gov|ph|co|io|app|dev|info|biz)$/i.test(identifier)) {
+    return "Enter a full email address with @, or use your account login ID.";
+  }
+  if (!/^[a-z0-9._+-]{2,64}$/i.test(identifier)) return "Account login IDs cannot contain spaces or unsupported characters.";
   return "";
 }
 

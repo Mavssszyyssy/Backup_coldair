@@ -79,6 +79,7 @@ function OrderSummary({
                 <button
                   type="button"
                   onClick={() => onUpdateQuantity?.(item.id, Number(item.quantity || 1) - 1)}
+                  disabled={Number(item.quantity || 1) <= 1}
                   aria-label={`${t("Decrease quantity of")} ${item.name}`}
                 >
                   −

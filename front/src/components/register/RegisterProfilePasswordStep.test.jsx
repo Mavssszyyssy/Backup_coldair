@@ -45,6 +45,26 @@ it("does not display availability for an older username after the user edits it"
   expect(apiRequest).toHaveBeenCalledTimes(1);
 });
 
+it("keeps an invalid spaced username visible and blocks registration progress", async () => {
+  const onNext = vi.fn();
+  render(<RegistrationProfile onNext={onNext} />);
+  const username = screen.getByLabelText("Username");
+  fireEvent.change(username, { target: { value: "River Customer" } });
+  expect(username).toHaveValue("River Customer");
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(await screen.findByText("Alias may only use letters, numbers, dot, underscore, hyphen")).toBeInTheDocument();
+  expect(apiRequest).not.toHaveBeenCalled();
+  expect(onNext).not.toHaveBeenCalled();
+});
+
+it("keeps the existing name when invalid characters are entered and shows a field error", () => {
+  render(<RegistrationProfile />);
+  const firstName = screen.getByLabelText("First Name");
+  fireEvent.change(firstName, { target: { value: "River123" } });
+  expect(firstName).toHaveValue("River");
+  expect(screen.getByText("Use letters, spaces, apostrophes, periods, or hyphens only.")).toBeVisible();
+});
+
 it("localizes profile controls without translating account data", () => {
   render(
     <RegisterProfilePasswordStep
@@ -78,7 +98,7 @@ it("rejects a password based on the chosen username even when the confirmation m
   expect(screen.queryByText("Passwords match")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(onNext).not.toHaveBeenCalled();
-  for (const input of [password, confirm]) fireEvent.change(input, { target: { value: "f9 Qp4 m" } });
+  for (const input of [password, confirm]) fireEvent.change(input, { target: { value: "f9Qp4rmA" } });
   expect(screen.getByText("Add a symbol such as !, @, or #.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(onNext).not.toHaveBeenCalled();

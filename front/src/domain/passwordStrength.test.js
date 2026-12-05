@@ -16,5 +16,6 @@ test("the strength label agrees with validation", () => {
   expect(assessPassword("River.Customer2026!", ["river.customer"])).toMatchObject({
     label: "Weak", error: expect.stringMatching(/username/),
   });
-  expect(validateAccountPassword("Planet velvet 7 drift copper#")).toBe("");
+  expect(validateAccountPassword("PlanetVelvet7DriftCopper#")).toBe("");
+  expect(validateAccountPassword("Planet velvet 7 drift copper#")).toMatch(/spaces/);
 });

@@ -71,6 +71,22 @@ test("phone field has a bounded input and explains verification uses email", () 
   expect(screen.getByText("Enter 11 digits starting with 09. Used for delivery and service contact; account verification codes are sent to your email.")).toBeInTheDocument();
 });
 
+test("web profile rejects a spaced username before sending an update", async () => {
+  const onUpdateProfile = vi.fn();
+  renderProfile(<GeneralProfileSettings user={{
+    name_first: "Ana", name_last: "Santos", alias: "ana.santos",
+    phone: "09123456789", email: "ana@example.com",
+  }} onUpdateProfile={onUpdateProfile} />);
+
+  const username = screen.getByLabelText("Username");
+  fireEvent.change(username, { target: { value: "ana santos" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+  expect(await screen.findByText("Username must be 3-30 letters, numbers, dots, underscores, or hyphens.")).toBeInTheDocument();
+  expect(username).toHaveValue("ana santos");
+  expect(onUpdateProfile).not.toHaveBeenCalled();
+});
+
 const customer = { name_first: "Ana", name_last: "Santos", alias: "ana.santos", phone: "09123456789", email: "ana@example.com" };
 
 test("web profile Back keeps the draft until Discard is confirmed", async () => {
