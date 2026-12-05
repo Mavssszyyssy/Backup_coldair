@@ -796,7 +796,7 @@ export async function fetchTechnicianUnitHistory(token, serialNumber, taskId = "
 }
 
 export async function verifyPaymongoCheckout(token, orderId) {
-  const response = await apiFetch(`/orders/${encodeURIComponent(orderId)}/paymongo/verify`, {
+  const response = await apiFetch(`/orders/${encodeURIComponent(orderId)}/payment/verify`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -805,13 +805,13 @@ export async function verifyPaymongoCheckout(token, orderId) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data?.message || data?.error || "Unable to verify PayMongo payment.");
+    throw new Error(data?.message || data?.error || "Unable to verify online payment.");
   }
   return data;
 }
 
 export async function retryPaymongoCheckout(token, orderId) {
-  const response = await apiFetch(`/orders/${encodeURIComponent(orderId)}/paymongo/checkout`, {
+  const response = await apiFetch(`/orders/${encodeURIComponent(orderId)}/payment/checkout`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -821,7 +821,7 @@ export async function retryPaymongoCheckout(token, orderId) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data?.message || data?.error || "Unable to start PayMongo checkout.");
+    throw new Error(data?.message || data?.error || "Unable to start online checkout.");
   }
   return data;
 }

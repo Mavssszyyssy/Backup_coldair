@@ -167,7 +167,7 @@ async function performApiFetch(path, options = {}) {
   // AI and payment-provider requests must never be replayed after an uncertain
   // result. Only ordinary read requests get bounded automatic recovery.
   const excludesAutomaticRetry =
-    path.startsWith("/ai/") || path.includes("/paymongo/");
+    path.startsWith("/ai/") || path.includes("/paymongo/") || path.includes("/xendit/") || path.includes("/payment/");
   const defaultMaxAttempts = isSafeRead && !excludesAutomaticRetry ? 3 : 1;
   const maxAttempts = Number.isFinite(Number(requestedMaxAttempts))
     ? Math.min(Math.max(Math.trunc(Number(requestedMaxAttempts)), 1), defaultMaxAttempts)

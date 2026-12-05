@@ -237,10 +237,10 @@ function MyOrders() {
     payRequest.current = true;
     setPayingOrderId(String(order.id));
     try {
-      const response = await apiRequest(`/orders/${encodeURIComponent(order.id)}/paymongo/checkout`, {
+      const response = await apiRequest(`/orders/${encodeURIComponent(order.id)}/payment/checkout`, {
         method: "POST",
       });
-      const paymentUrl = response.payment?.checkoutUrl || response.order?.paymentUrl || response.order?.paymongo?.checkoutUrl || "";
+      const paymentUrl = response.payment?.checkoutUrl || response.order?.paymentUrl || response.order?.paymongo?.checkoutUrl || response.order?.xendit?.checkoutUrl || "";
       if (!paymentUrl) throw new Error(t("A secure payment link was not returned."));
       openOnlineCheckout(paymentUrl, order.id);
     } catch (error) {

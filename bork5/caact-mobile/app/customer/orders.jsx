@@ -420,7 +420,7 @@ export default function CustomerOrdersScreen() {
 
   const handleCancelRequest = (order) => confirmAction({
       title: t("Cancel Order?"),
-      message: order.paymentProvider === "paymongo" && order.paymentStatus === "paid"
+      message: ["paymongo", "xendit"].includes(String(order.paymentProvider || "").toLowerCase()) && order.paymentStatus === "paid"
         ? t("This paid order will be cancelled and sent to admin for refund review.")
         : t("This order will be cancelled if it is still before dispatch."),
       cancelText: t("Keep Order"),
@@ -432,7 +432,7 @@ export default function CustomerOrdersScreen() {
             try {
               const result = await requestOrderCancellation(
                 order.id,
-                order.paymentProvider === "paymongo" && order.paymentStatus === "paid"
+                ["paymongo", "xendit"].includes(String(order.paymentProvider || "").toLowerCase()) && order.paymentStatus === "paid"
                   ? "Requesting cancellation and refund review."
                   : "Customer requested cancellation.",
               );
@@ -453,7 +453,7 @@ export default function CustomerOrdersScreen() {
     try {
       const checkoutUrl = await retryOrderPayment(order.id);
       if (!checkoutUrl || !(await Linking.canOpenURL(checkoutUrl))) {
-        throw new Error("PayMongo did not return a usable checkout link.");
+        throw new Error("The payment provider did not return a usable checkout link.");
       }
       router.push(`/customer/order-confirmation/${encodeURIComponent(order.id)}?payment=returned`);
       await Linking.openURL(checkoutUrl);
@@ -674,7 +674,7 @@ export default function CustomerOrdersScreen() {
                   />
                 ) : null}
 
-                {order.paymentProvider === "paymongo" &&
+                {["paymongo", "xendit"].includes(String(order.paymentProvider || "").toLowerCase()) &&
                 order.paymentStatus !== "paid" &&
                 order.workflowStatus === "to_pay" ? (() => {
                   const { isGcash, limitReached, eligible, resuming } = getPaymentRetryState(order);

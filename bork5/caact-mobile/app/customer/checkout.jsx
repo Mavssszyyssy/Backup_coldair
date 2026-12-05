@@ -392,7 +392,8 @@ function Checkout({ addressId, buyNowProductId }) {
       const checkoutUrl =
         result.payment?.checkoutUrl ||
         result.order?.paymentUrl ||
-        result.order?.paymongo?.checkoutUrl;
+        result.order?.paymongo?.checkoutUrl ||
+        result.order?.xendit?.checkoutUrl;
 
       const online = paymentMethod !== "cod";
       // Commit the saved order locally before handing control to the external browser.

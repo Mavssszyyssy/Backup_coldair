@@ -23,12 +23,14 @@ export function getPaymentRetryState(order = {}) {
   const status = String(order.paymentStatus || "").toLowerCase();
   const isGcash = method === "gcash";
   const onlineMethod = ["gcash", "credit", "card", "maya", "paymaya", "online"].includes(method);
-  const attemptCount = Number(order.paymentRetryCount ?? order.paymongo?.retryAttempts ?? 0);
-  const activeOrder = onlineMethod && String(order.paymentProvider || "").toLowerCase() === "paymongo" &&
+  const provider = String(order.paymentProvider || "").toLowerCase();
+  const payment = provider === "xendit" ? order.xendit : order.paymongo;
+  const attemptCount = Number(order.paymentRetryCount ?? payment?.retryAttempts ?? 0);
+  const activeOrder = onlineMethod && ["paymongo", "xendit"].includes(provider) &&
     String(order.workflowStatus || "").toLowerCase() === "to_pay";
-  const blocked = order.paymongo?.retryInProgress || ["processing", "expiring"].includes(order.paymentCheckoutState);
+  const blocked = payment?.retryInProgress || ["processing", "expiring"].includes(order.paymentCheckoutState);
   const resuming = activeOrder && status === "pending" && !blocked &&
-    Boolean(order.paymongo?.checkoutSessionId && (order.paymentUrl || order.paymongo?.checkoutUrl));
+    Boolean((payment?.checkoutSessionId || payment?.paymentSessionId) && (order.paymentUrl || payment?.checkoutUrl));
   const limitReached = activeOrder && !blocked && isGcash && status !== "paid" && attemptCount >= 3 && !resuming;
   const retryableFailure = ["failed", "cancelled", "expired"].includes(status);
   const eligible = activeOrder && !blocked && (resuming || (retryableFailure && !limitReached));

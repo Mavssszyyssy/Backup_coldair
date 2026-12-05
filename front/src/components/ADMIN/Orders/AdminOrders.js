@@ -161,7 +161,7 @@ const getPaymentStatus = (order = {}) => {
   if (isCod) {
     return order.codCollection?.collectedAt ? 'Paid on delivery' : 'Payment due on delivery';
   }
-  if (order.paymongo?.paidAt || order.receipt?.paymentStatus === 'paid' || status === 'paid' || status === 'verified') return 'Paid online';
+  if (order.paymongo?.paidAt || order.xendit?.paidAt || order.receipt?.paymentStatus === 'paid' || status === 'paid' || status === 'verified') return 'Paid online';
   if (status === 'failed') return 'Payment failed';
   if (status === 'refunded') return 'Refunded';
   if (status === 'pending' || !status) return 'Payment pending';
@@ -484,12 +484,12 @@ const AdminOrders = ({ embedded = false }) => {
     const processingKey = `${order.id}:verify-paymongo`;
     setProcessingId(processingKey);
     try {
-      await apiRequest(`/orders/${order.id}/paymongo/verify`, {
+      await apiRequest(`/orders/${order.id}/payment/verify`, {
         method: 'POST',
       });
       await loadOrders({ fresh: true });
     } catch (e) {
-      alert(e.message || 'Unable to verify PayMongo payment.');
+      alert(e.message || 'Unable to verify online payment.');
     } finally {
       setProcessingId('');
     }
@@ -687,7 +687,7 @@ const AdminOrders = ({ embedded = false }) => {
             const actionConfig = getOrderAction(order);
             const canCancel = canCancelOrder(order);
             const isPaymongoPending =
-              String(order.paymentProvider || '').toLowerCase() === 'paymongo' &&
+              ['paymongo', 'xendit'].includes(String(order.paymentProvider || '').toLowerCase()) &&
               String(order.paymentStatus || '').toLowerCase() !== 'paid' &&
               order.workflowStatus === 'to_pay';
             const linkedTask = tasksByOrder[String(order.id || '').trim()] || tasksByOrder[String(order.orderCode || '').trim()];
@@ -745,7 +745,7 @@ const AdminOrders = ({ embedded = false }) => {
                 ) : null}
                 <p className="admin-order-meta">
                   {t('Amount:')} PHP {Number(order.totalAmount || 0).toLocaleString()} | {t('Payment:')} {t(getPaymentMethodLabel(order))}
-                  {order.paymentProvider === 'paymongo' ? ` | ${t('Online status:')} ${t(getPaymentStatus(order))}` : ''}
+                  {['paymongo', 'xendit'].includes(String(order.paymentProvider || '').toLowerCase()) ? ` | ${t('Online status:')} ${t(getPaymentStatus(order))}` : ''}
                 </p>
                 <div className="admin-order-workflow-summary" aria-label={t('Order service workflow')}>
                   <span><b>{t('Payment')}</b>{t(paymentStatus)}</span>
@@ -764,7 +764,7 @@ const AdminOrders = ({ embedded = false }) => {
                 {order.refundReview?.required ? (
                   <div className={`admin-order-refund-note refund-${order.refundReview.status || 'needs_review'}`}>
                     <strong>{t(refundStatusLabel(order.refundReview.status))}</strong>
-                    <span>{order.refundReview.reason || t('Manual PayMongo refund review required.')}</span>
+                    <span>{order.refundReview.reason || t('Manual online payment refund review required.')}</span>
                     {order.refundReview.reviewedAt ? (
                       <small>{t('Reviewed by')} {order.refundReview.reviewedByName || 'Admin'} {t('on')} {formatDateTime(order.refundReview.reviewedAt)}</small>
                     ) : null}
@@ -969,7 +969,7 @@ const AdminOrders = ({ embedded = false }) => {
                           disabled={isPaymongoPending || isWaitingTechnician || (actionConfig.action === 'dispatch' && !getFulfillmentForm(order).assignedTechnicianId) || processingId === `${order.id}:${actionConfig.action}`}
                         >
                           {t(isPaymongoPending
-                            ? 'Waiting PayMongo'
+                            ? 'Waiting for payment confirmation'
                             : isWaitingTechnician
                               ? 'Waiting Technician'
                               : processingId === `${order.id}:${actionConfig.action}`
@@ -1003,7 +1003,7 @@ const AdminOrders = ({ embedded = false }) => {
                             onClick={() => handleVerifyPaymongo(order)}
                             disabled={processingId === `${order.id}:verify-paymongo`}
                           >
-                            {t(processingId === `${order.id}:verify-paymongo` ? 'Verifying...' : 'Verify PayMongo')}
+                            {t(processingId === `${order.id}:verify-paymongo` ? 'Verifying...' : 'Verify online payment')}
                           </button>
                         ) : null}
                       </>

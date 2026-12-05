@@ -119,8 +119,9 @@ export function normalizeOrder(order = {}) {
     paymentProvider: order.paymentProvider || "",
     paymentCheckoutState: order.paymentCheckoutState || "",
     paymongo: order.paymongo || null,
-    paymentRetryCount: Number(order.paymentRetryCount ?? order.paymongo?.retryAttempts ?? 0),
-    paymentUrl: order.paymentUrl || order.paymongo?.checkoutUrl || "",
+    xendit: order.xendit || null,
+    paymentRetryCount: Number(order.paymentRetryCount ?? order.paymongo?.retryAttempts ?? order.xendit?.retryAttempts ?? 0),
+    paymentUrl: order.paymentUrl || order.paymongo?.checkoutUrl || order.xendit?.checkoutUrl || "",
     status: statusFromWorkflow(order),
     workflowStatus: order.workflowStatus || "",
     workflowLabel: order.workflowLabel || "",
@@ -285,6 +286,7 @@ export async function retryOrderPayment(orderId) {
     response?.payment?.checkoutUrl ||
     response?.order?.paymentUrl ||
     response?.order?.paymongo?.checkoutUrl ||
+    response?.order?.xendit?.checkoutUrl ||
     ""
   );
 }

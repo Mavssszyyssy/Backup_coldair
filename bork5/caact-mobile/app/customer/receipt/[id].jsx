@@ -59,7 +59,7 @@ const receiptDetails = (order = {}) => {
     paymentMethod: paymentMethodLabel(order.paymentMethod || order.receipt?.paymentMethod),
     paymentReference: isCod
       ? (orderComplete ? "Cash collected upon delivery" : "No reference needed")
-      : order.receipt?.paymentReference || order.paymongo?.paymentId || order.paymongo?.checkoutSessionId || "Pending",
+      : order.receipt?.paymentReference || order.paymongo?.paymentId || order.paymongo?.checkoutSessionId || order.xendit?.paymentId || order.xendit?.paymentSessionId || "Pending",
     subtotal: Number(order.subtotal || order.receipt?.subtotalAmount || 0),
     vat: Number(order.vatAmount || order.receipt?.vatAmount || 0),
     delivery: Number(order.shippingFee || order.receipt?.shippingFee || 0),

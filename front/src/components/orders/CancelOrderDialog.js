@@ -14,7 +14,7 @@ export default function CancelOrderDialog({ order, onClose, onConfirm }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const paidOnline = order.paymentProvider === "paymongo" && order.paymentStatus === "paid";
+  const paidOnline = ["paymongo", "xendit"].includes(String(order.paymentProvider || "").toLowerCase()) && order.paymentStatus === "paid";
 
   useEffect(() => {
     const previousFocus = document.activeElement;

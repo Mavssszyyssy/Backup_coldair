@@ -34,7 +34,7 @@ export default function OrderConfirmationScreen() {
       try {
         let next = await getOrderById(id);
         // The local order cache and callback URL cannot confirm a charge.
-        if (payment || next?.paymentProvider === "paymongo" || ["gcash", "credit", "card", "maya", "paymaya", "online"].includes(String(next?.paymentMethod || "").toLowerCase())) {
+        if (payment || ["paymongo", "xendit"].includes(String(next?.paymentProvider || "").toLowerCase()) || ["gcash", "credit", "card", "maya", "paymaya", "online"].includes(String(next?.paymentMethod || "").toLowerCase())) {
           next = await verifyOrderPayment(id);
         }
         if (!next) throw new Error("Order could not be verified");
@@ -59,7 +59,8 @@ export default function OrderConfirmationScreen() {
     };
   }, [id, payment, refresh]);
 
-  const expiresAt = Date.parse(order?.paymongo?.checkoutExpiresAt);
+  const providerPayment = String(order?.paymentProvider || "").toLowerCase() === "xendit" ? order?.xendit : order?.paymongo;
+  const expiresAt = Date.parse(providerPayment?.checkoutExpiresAt || providerPayment?.expiresAt);
   useEffect(() => {
     const delay = expiresAt - Date.now();
     if (order?.workflowStatus !== "to_pay" || !["pending", "failed", "cancelled"].includes(order.paymentStatus) || !Number.isFinite(delay) || delay <= 0) return undefined;

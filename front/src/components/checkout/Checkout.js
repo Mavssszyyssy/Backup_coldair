@@ -546,6 +546,7 @@ function CheckoutForm({ buyNowItem }) {
         response.payment?.checkout_url ||
         created?.paymentUrl ||
         created?.paymongo?.checkoutUrl ||
+        created?.xendit?.checkoutUrl ||
         "";
       orderRequestRef.current = null;
       clearCheckoutIdempotencyKey(storageKey);

@@ -42,7 +42,8 @@ const normalizeOrder = (order = {}) => ({
   paymentProvider: String(order.paymentProvider || ""),
   paymentCheckoutState: order.paymentCheckoutState || "",
   paymongo: order.paymongo || {},
-  paymentRetryCount: Number(order.paymentRetryCount ?? order.paymongo?.retryAttempts ?? 0),
+  xendit: order.xendit || {},
+  paymentRetryCount: Number(order.paymentRetryCount ?? order.paymongo?.retryAttempts ?? order.xendit?.retryAttempts ?? 0),
   receipt: order.receipt || {},
   receiptAvailable: Boolean(order.receiptAvailable),
   address: order.address || {},
@@ -79,10 +80,13 @@ function OrderConfirmation() {
         if (response.order) {
           let nextOrder = normalizeOrder(response.order);
           if (
-            nextOrder.paymentProvider === "paymongo" &&
+            ["paymongo", "xendit"].includes(String(nextOrder.paymentProvider || "").toLowerCase()) &&
             nextOrder.paymentStatus !== "paid"
           ) {
-            const verifyResponse = await apiRequest(`/orders/${nextOrder.id}/paymongo/verify`, {
+            const verifyRoute = String(nextOrder.paymentProvider || "").toLowerCase() === "xendit"
+              ? "payment"
+              : "paymongo";
+            const verifyResponse = await apiRequest(`/orders/${nextOrder.id}/${verifyRoute}/verify`, {
               method: "POST",
             });
             if (!verifyResponse.order) throw new Error("Missing verification result");
@@ -110,7 +114,8 @@ function OrderConfirmation() {
     };
   }, [orderId, paymentReturnState, refresh]);
 
-  const expiresAt = Date.parse(order?.paymongo?.checkoutExpiresAt);
+  const providerPayment = String(order?.paymentProvider || "").toLowerCase() === "xendit" ? order?.xendit : order?.paymongo;
+  const expiresAt = Date.parse(providerPayment?.checkoutExpiresAt || providerPayment?.expiresAt);
   useEffect(() => {
     const delay = expiresAt - Date.now();
     if (order?.workflowStatus !== "to_pay" || !["pending", "failed", "cancelled"].includes(order.paymentStatus) || !Number.isFinite(delay) || delay <= 0) return undefined;
@@ -123,28 +128,29 @@ function OrderConfirmation() {
   const isCashOnDelivery = String(order?.paymentMethod || "").toLowerCase() === "cod";
   const paymentStatusLabel = isCashOnDelivery && normalizedPaymentStatus !== "paid" ? "To be paid on delivery" : (order?.receipt?.paymentStatus || order?.paymentStatus || "pending");
   const paymentNeedsAction =
-    order?.paymentProvider === "paymongo" && normalizedPaymentStatus !== "paid";
-  const checkoutBlocked = order?.paymongo?.retryInProgress || ["processing", "expiring"].includes(order?.paymentCheckoutState);
+    ["paymongo", "xendit"].includes(String(order?.paymentProvider || "").toLowerCase()) && normalizedPaymentStatus !== "paid";
+  const checkoutBlocked = providerPayment?.retryInProgress || ["processing", "expiring"].includes(order?.paymentCheckoutState);
   const isGcash = String(order?.paymentMethod || "").toLowerCase() === "gcash";
   const canRetryPayment =
     order && paymentNeedsAction && !checkoutBlocked && order.workflowStatus === "to_pay" &&
     ["pending", "failed", "cancelled", "expired"].includes(normalizedPaymentStatus);
   const paymentRetryLimitReached =
     canRetryPayment && isGcash && Number(order?.paymentRetryCount || 0) >= 3 &&
-    !(normalizedPaymentStatus === "pending" && order.paymongo?.checkoutUrl);
+    !(normalizedPaymentStatus === "pending" && providerPayment?.checkoutUrl);
 
   const handlePayNow = async () => {
     if (!order?.id || !canRetryPayment || paymentRetryLimitReached || paymentInFlight.current) return;
     paymentInFlight.current = true;
     setPaying(true);
     try {
-      const response = await apiRequest(`/orders/${order.id}/paymongo/checkout`, {
+      const response = await apiRequest(`/orders/${order.id}/payment/checkout`, {
         method: "POST",
       });
       const paymentUrl =
         response.payment?.checkoutUrl ||
         response.order?.paymentUrl ||
         response.order?.paymongo?.checkoutUrl ||
+        response.order?.xendit?.checkoutUrl ||
         "";
       if (!paymentUrl) throw new Error(t("A secure payment link was not returned."));
       openOnlineCheckout(paymentUrl, order.id);
@@ -244,7 +250,7 @@ function OrderConfirmation() {
               </BoutiqueText>
             </BoutiqueBox>
 
-            {order.paymentProvider === "paymongo" ? (
+            {["paymongo", "xendit"].includes(String(order.paymentProvider || "").toLowerCase()) ? (
               <BoutiqueBox
                 margin="16px 0 0"
                 padding="14px 18px"
@@ -435,7 +441,7 @@ function OrderConfirmation() {
                   >
                     {isCashOnDelivery
                       ? t("Not applicable for cash on delivery")
-                      : order.receipt?.paymentReference || order.paymongo?.paymentId || t("Not yet issued")}
+                      : order.receipt?.paymentReference || order.paymongo?.paymentId || order.xendit?.paymentId || order.xendit?.paymentSessionId || t("Not yet issued")}
                   </BoutiqueText>
                 </BoutiqueBox>
                 <BoutiqueBox direction="row" justify="space-between">

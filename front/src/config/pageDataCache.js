@@ -11,7 +11,7 @@ const publicReference = /^\/(?:branches|system-settings\/email-domains\/public)$
 const reference = /^\/(?:service-requests\/catalog|system-settings\/email-domains)$/;
 const operational = /^\/(?:orders|tasks|products|notifications|contact-messages|service-requests|warranties|reorders|inventory-change-requests|restock-orders)(?:\/|$)/;
 const pageData = /^\/(?:dashboard|analytics|reports|amp|users)(?:\/|$)/;
-const liveOnly = /\/(?:paymongo|quote|availability|verify)(?:\/|$)/;
+const liveOnly = /\/(?:paymongo|xendit|payment|quote|availability|verify)(?:\/|$)/;
 
 export function readCacheTtl(path, { token, display, headers, signal }) {
   if (headers || signal) return 0;

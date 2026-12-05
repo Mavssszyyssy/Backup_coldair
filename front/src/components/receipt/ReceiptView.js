@@ -81,7 +81,7 @@ const normalizeOrder = (order = {}) => ({
   status: String(order.status || ""),
   workflowStatus: String(order.workflowStatus || ""),
   paymentProvider: String(order.paymentProvider || order.receipt?.paymentProvider || ""),
-  paymentReference: String(order.receipt?.paymentReference || order.paymongo?.paymentId || order.paymongo?.checkoutSessionId || ""),
+  paymentReference: String(order.receipt?.paymentReference || order.paymongo?.paymentId || order.paymongo?.checkoutSessionId || order.xendit?.paymentId || order.xendit?.paymentSessionId || ""),
   receiptAvailable: Boolean(order.receiptAvailable),
   codCollection: order.codCollection || {},
   receipt: order.receipt || {},

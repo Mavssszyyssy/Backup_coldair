@@ -105,14 +105,16 @@ function OrderCard({ order, onTrack, onReorder, onReceipt, onCancelRequest, onPa
     !order.cancellationRequest?.requested;
   const cancellationLabel = cancellationStatusLabel(order);
   const paymentStatus = String(order.paymentStatus || "").toLowerCase();
+  const onlineProvider = String(order.paymentProvider || "").toLowerCase();
+  const providerPayment = onlineProvider === "xendit" ? order.xendit : order.paymongo;
   const canAttemptPayment =
-    String(order.paymentProvider || "").toLowerCase() === "paymongo" &&
+    ["paymongo", "xendit"].includes(onlineProvider) &&
     ["pending", "failed", "cancelled", "expired"].includes(paymentStatus) &&
-    !order.paymongo?.retryInProgress && !["processing", "expiring"].includes(order.paymentCheckoutState) &&
+    !providerPayment?.retryInProgress && !["processing", "expiring"].includes(order.paymentCheckoutState) &&
     String(order.status || "").toLowerCase() === "to_pay";
-  const paymentRetryCount = Number(order.paymentRetryCount ?? order.paymongo?.retryAttempts ?? 0);
+  const paymentRetryCount = Number(order.paymentRetryCount ?? providerPayment?.retryAttempts ?? 0);
   const paymentRetryLimitReached = String(order.paymentMethod || "").toLowerCase() === "gcash" && paymentRetryCount >= 3 &&
-    !(paymentStatus === "pending" && order.paymongo?.checkoutUrl);
+    !(paymentStatus === "pending" && providerPayment?.checkoutUrl);
 
   return (
     <BoutiqueCard padding={0} style={{ overflow: "hidden" }}>

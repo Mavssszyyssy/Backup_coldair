@@ -35,7 +35,7 @@ export const getOrderPaymentFilterKey = (order = {}) => {
   const isCod = method === 'cod' || method.includes('cash on delivery');
 
   if (isCod) return order.codCollection?.collectedAt ? 'paid' : 'due';
-  if (order.paymongo?.paidAt || status === 'paid' || status === 'verified') return 'paid';
+  if (order.paymongo?.paidAt || order.xendit?.paidAt || status === 'paid' || status === 'verified') return 'paid';
   if (['failed', 'cancelled', 'expired', 'refunded', 'rejected'].includes(status)) return 'issue';
   return 'pending';
 };
@@ -61,6 +61,8 @@ const orderSearchValues = (order = {}) => {
     order.receipt?.receiptNumber,
     order.receipt?.paymentReference,
     order.paymongo?.referenceNumber,
+    order.xendit?.paymentId,
+    order.xendit?.paymentSessionId,
     order.customerBranch,
     order.stockSourceBranch,
     address.name,
