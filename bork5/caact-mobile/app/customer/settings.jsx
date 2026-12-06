@@ -24,12 +24,15 @@ import {
 } from "../../services/philippineAddressService";
 import { buildEditableProfile } from "../../services/profileService";
 import {
+  getPostalCodeCoverageHint,
   getSuggestedPostalCode,
   validatePostalCodeForAddress,
 } from "../../services/postalCodeValidation";
 import {
   canonicalizePhMobile,
+  PH_MOBILE_NATIONAL_INPUT_ERROR,
   resolveDeliveryPhone,
+  toPhMobileNationalInput,
   validateAccountSuffix,
   validateAccountPassword,
   PERSON_NAME_MAX_LENGTH,
@@ -38,6 +41,7 @@ import {
   validatePhone,
   validateRequired,
 } from "../../utils/authValidation";
+import { validateHumanText } from "../../utils/textFieldValidation";
 import { confirmAction } from "../../utils/confirmAction";
 import { useInterfaceLanguage } from "../../hooks/useInterfaceLanguage";
 import { translateText } from "../../services/interfaceI18n";
@@ -94,13 +98,14 @@ function validateAddressForm(form) {
   const cityError = validateRequired(form.city, "City or municipality");
   const barangayError = validateRequired(form.barangay, "Barangay");
   const streetError = validateRequired(form.street, "Street address");
+  const streetQualityError = validateHumanText(form.street, { max: 180, label: "Street address", kind: "address" });
   if (nameError) errors.name = nameError;
   if (phoneError) errors.phone = phoneError;
   if (regionError) errors.region = regionError;
   if (provinceError) errors.province = provinceError;
   if (cityError) errors.city = cityError;
   if (barangayError) errors.barangay = barangayError;
-  if (streetError) errors.street = streetError;
+  if (streetError || streetQualityError) errors.street = streetError || streetQualityError;
   const postalCodeError = validatePostalCodeForAddress(form);
   if (postalCodeError) errors.postalCode = postalCodeError;
   return errors;
@@ -125,6 +130,7 @@ export default function CustomerSettingsScreen() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [addressForm, setAddressForm] = useState(null);
   const [addressErrors, setAddressErrors] = useState({});
+  const [addressPhoneInputRejected, setAddressPhoneInputRejected] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [securityMode, setSecurityMode] = useState("");
@@ -233,6 +239,7 @@ export default function CustomerSettingsScreen() {
     }
     setEditingProfile(false);
     setAddressErrors({});
+    setAddressPhoneInputRejected(false);
     const draft = editableAddress(address, current);
     originalAddressForm.current = draft;
     const requestId = ++addressEditorRequest.current;
@@ -282,6 +289,7 @@ export default function CustomerSettingsScreen() {
     setConfirmPassword("");
     setProfileErrors({});
     setAddressErrors({});
+    setAddressPhoneInputRejected(false);
     originalAddressForm.current = null;
   }, []);
 
@@ -406,6 +414,10 @@ export default function CustomerSettingsScreen() {
       Alert.alert(t("Address limit reached"), t("You can save up to 8 delivery addresses."));
       return;
     }
+    if (addressPhoneInputRejected) {
+      setAddressErrors((previous) => ({ ...previous, phone: PH_MOBILE_NATIONAL_INPUT_ERROR }));
+      return;
+    }
     const errors = validateAddressForm(addressForm || {});
     setAddressErrors(errors);
     if (Object.keys(errors).length) return;
@@ -528,13 +540,13 @@ export default function CustomerSettingsScreen() {
         <Section title={t("Address details")}>
           <TextField maxLength={80} translate={t} label={t("Address label")} value={addressForm.label} onChangeText={(value) => updateAddressField("label", value)} placeholder={t("Home, office, etc.")} />
           <TextField maxLength={60} translate={t} label={t("Recipient name")} value={addressForm.name} onChangeText={(value) => updateAddressField("name", value)} error={addressErrors.name} />
-          <TextField maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH} translate={t} label={t("Mobile number")} value={addressForm.phone} onChangeText={(value) => updateAddressField("phone", value)} keyboardType="phone-pad" placeholder="09XXXXXXXXX" error={addressErrors.phone} showKeyboardDone />
+          <TextField fixedPrefix="+63" maxLength={10} translate={t} label={t("Mobile number")} value={toPhMobileNationalInput(addressForm.phone)} onInputErrorChange={setAddressPhoneInputRejected} onChangeText={(value) => updateAddressField("phone", value)} keyboardType="phone-pad" placeholder="9XXXXXXXXX" error={addressErrors.phone} showKeyboardDone />
           <BottomSheetSelect translate={t} label={t("Region")} value={addressForm.region} placeholder={t("Select region")} items={regions} loading={regionsLoading} error={addressErrors.region} emptyMessage={t("No regions found. Check your connection and try again.")} onSelect={selectRegion} />
           <BottomSheetSelect translate={t} label={t("Province")} value={addressForm.province} placeholder={t("Select province")} items={provinces} loading={provincesLoading} disabled={!addressForm.regionCode} error={addressErrors.province} emptyMessage={t(addressForm.regionCode ? "No provinces found." : "Select a region first.")} onSelect={selectProvince} />
           <BottomSheetSelect translate={t} label={t("City or municipality")} value={addressForm.city} placeholder={t("Select city or municipality")} items={localities} loading={localitiesLoading} disabled={!addressForm.provinceCode} error={addressErrors.city} emptyMessage={t(addressForm.provinceCode ? "No city or municipality matched your search." : "Select a province first.")} onSelect={selectLocality} />
           <BottomSheetSelect translate={t} label={t("Barangay or district")} value={addressForm.barangay} placeholder={t("Select barangay")} items={barangays} loading={barangaysLoading} disabled={!addressForm.municipalityCode} error={addressErrors.barangay} emptyMessage={t(addressForm.municipalityCode ? "No barangays matched your search." : "Select a city or municipality first.")} onSelect={selectBarangay} />
           <TextField maxLength={180} translate={t} label={t("Street address")} value={addressForm.street} onChangeText={(value) => updateAddressField("street", value)} placeholder={t("House, block, lot, street")} error={addressErrors.street} />
-          <TextField translate={t} label={t("ZIP Code *")} value={addressForm.postalCode} onChangeText={(value) => updateAddressField("postalCode", value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" inputMode="numeric" maxLength={4} autoCorrect={false} autoComplete="postal-code" textContentType="postalCode" error={addressErrors.postalCode} showKeyboardDone />
+          <TextField translate={t} label={t("ZIP Code *")} value={addressForm.postalCode} onChangeText={(value) => updateAddressField("postalCode", value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" inputMode="numeric" maxLength={4} autoCorrect={false} autoComplete="postal-code" textContentType="postalCode" error={addressErrors.postalCode} helperText={getPostalCodeCoverageHint(addressForm) ? t(getPostalCodeCoverageHint(addressForm)) : ""} showKeyboardDone />
           <TouchableOpacity
             accessibilityRole="checkbox"
             accessibilityState={{ checked: Boolean(addressForm.isDefault), disabled: Boolean(addressForm.isDefault || saving) }}

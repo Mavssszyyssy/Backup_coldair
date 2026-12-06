@@ -94,7 +94,8 @@ test("the checkout edit link opens the selected address and preserves its recipi
   }];
   mockParams = { editAddress: "recipient-address" };
   await render(<CustomerSettingsScreen />);
-  expect(screen.getByLabelText("Mobile number").props.value).toBe("09182345678");
+  expect(screen.getByLabelText("Mobile number").props.value).toBe("9182345678");
+  expect(screen.getByLabelText("Mobile number").props.accessibilityHint).toMatch(/\+63 country code is fixed/i);
   expect(screen.getByRole("button", { name: "Save Address" })).toBeTruthy();
 });
 

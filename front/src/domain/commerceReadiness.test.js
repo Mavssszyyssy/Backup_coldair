@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getPostalCodeCoverageHint,
   getSuggestedPostalCode,
   validatePostalCodeForAddress,
 } from "./location/postalCodeValidation";
@@ -13,7 +14,8 @@ describe("customer commerce rules", () => {
     expect(validatePostalCodeForAddress({ ...address, postalCode: "" })).toMatch(/required/i);
     expect(validatePostalCodeForAddress({ ...address, postalCode: "4102" })).toBe("");
     expect(validatePostalCodeForAddress({ ...address, postalCode: "1000" })).toMatch(/does not match/i);
-    expect(getSuggestedPostalCode(address)).toBe("4102");
+    expect(getSuggestedPostalCode(address)).toBe(""); // Bacoor has more than one valid ZIP zone.
+    expect(validatePostalCodeForAddress({ ...address, postalCode: "4135" })).toBe("");
 
     const pasayAddress = { region: "NCR", province: "Metro Manila", city: "Pasay City", barangay: "Barangay 142" };
     expect(validatePostalCodeForAddress({ ...pasayAddress, postalCode: "1300" })).toBe("");
@@ -27,6 +29,20 @@ describe("customer commerce rules", () => {
     expect(validatePostalCodeForAddress({ ...muntinlupaAddress, postalCode: "1770" })).toBe("");
     expect(validatePostalCodeForAddress({ ...muntinlupaAddress, postalCode: "1780" })).toBe("");
     expect(validatePostalCodeForAddress({ ...muntinlupaAddress, postalCode: "1300" })).toMatch(/does not match/i);
+
+    const malolosAddress = {
+      region: "Region III (Central Luzon)", province: "Bulacan", city: "City of Malolos", municipalityCode: "031410000",
+    };
+    expect(getSuggestedPostalCode(malolosAddress)).toBe("3000");
+    expect(validatePostalCodeForAddress({ ...malolosAddress, postalCode: "3000" })).toBe("");
+    expect(validatePostalCodeForAddress({ ...malolosAddress, postalCode: "1000" })).toMatch(/does not match/i);
+
+    const unlistedAddress = {
+      region: "Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)", province: "Special Geographic Area",
+      city: "Kadayangan", municipalityCode: "1999903000", postalCode: "9410",
+    };
+    expect(validatePostalCodeForAddress(unlistedAddress)).toBe("");
+    expect(getPostalCodeCoverageHint(unlistedAddress)).toMatch(/not published/i);
   });
 
   it("preserves horsepower and delivery details in a COD order", () => {

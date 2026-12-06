@@ -6,8 +6,8 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useState } from "react";
-import { getSuggestedPostalCode, validatePostalCodeForAddress } from "../../domain/location/postalCodeValidation";
-import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, validateDeliveryPhone } from "../../utils/phMobileValidation";
+import { getPostalCodeCoverageHint, getSuggestedPostalCode, validatePostalCodeForAddress } from "../../domain/location/postalCodeValidation";
+import { canonicalizePhMobile, PH_MOBILE_NATIONAL_INPUT_ERROR, PH_MOBILE_NATIONAL_INPUT_MAX_LENGTH, validateDeliveryPhone } from "../../utils/phMobileValidation";
 import { useAddressOptions } from "../../domain/location/useAddressOptions";
 import { validateHumanText } from "../../domain/textFieldValidation";
 import BoutiqueBox from "../common/boutique/BoutiqueBox";
@@ -63,6 +63,7 @@ export default function RegisterLocationStep({
   const [showAddForm, setShowAddForm] = useState(locations.length === 0);
   const [currentLoc, setCurrentLoc] = useState({ ...INITIAL_LOCATION });
   const [error, setError] = useState("");
+  const [phoneInputRejected, setPhoneInputRejected] = useState(false);
 
   const { regions, provinces, cities, barangays } = useAddressOptions(currentLoc.address, showAddForm);
   const options = { region: regions, province: provinces, city: cities, barangay: barangays };
@@ -84,6 +85,10 @@ export default function RegisterLocationStep({
   };
 
   const addLocation = () => {
+    if (phoneInputRejected) {
+      setError(PH_MOBILE_NATIONAL_INPUT_ERROR);
+      return;
+    }
     const address = { ...currentLoc.address, street: currentLoc.address.street.trim() };
     if (["region", "province", "city", "barangay", "street"].some((field) => !address[field])) {
       setError("Complete the region, province, city, barangay, and street address.");
@@ -99,6 +104,7 @@ export default function RegisterLocationStep({
     const updated = [...locations, { ...currentLoc, address: { ...address, phone: canonicalizePhMobile(address.phone) } }];
     onFieldChange("locations", updated);
     setCurrentLoc({ ...INITIAL_LOCATION });
+    setPhoneInputRejected(false);
     setShowAddForm(false);
     setError("");
   };
@@ -259,10 +265,12 @@ export default function RegisterLocationStep({
             <BoutiqueInput
               label={t("Delivery mobile number")}
               type="tel"
+              fixedPrefix="+63"
               autoComplete="tel"
-              placeholder="09XXXXXXXXX"
-              maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH}
+              placeholder="9XXXXXXXXX"
+              maxLength={PH_MOBILE_NATIONAL_INPUT_MAX_LENGTH}
               value={currentLoc.address.phone}
+              onInputErrorChange={setPhoneInputRejected}
               onChange={(e) => updateField("phone", e.target.value)}
             />
             <BoutiqueInput
@@ -270,6 +278,7 @@ export default function RegisterLocationStep({
               autoComplete="postal-code"
               inputMode="numeric"
               maxLength={4}
+              hint={getPostalCodeCoverageHint(currentLoc.address)}
               value={currentLoc.address.postalCode}
               onChange={(e) => updateField("postalCode", e.target.value.replace(/\D/g, ""))}
             />

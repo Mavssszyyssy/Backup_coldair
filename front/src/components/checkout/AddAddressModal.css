@@ -236,6 +236,31 @@
   cursor: not-allowed;
 }
 
+.address-editor-phone-input {
+  position: relative;
+}
+
+.address-editor-phone-input > span {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 13px;
+  transform: translateY(-50%);
+  color: #5d6b82;
+  pointer-events: none;
+}
+
+.address-editor-phone-input input {
+  padding-left: 56px;
+}
+
+.address-editor-field-hint {
+  margin: 6px 0 0;
+  color: #8a5b11;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
 .address-editor-default {
   margin-top: 2px;
 }

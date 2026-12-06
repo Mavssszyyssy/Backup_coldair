@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { COLORS, RADIUS, SPACING, TYPE } from "../../constants/theme";
-import { sanitizePhoneFieldInput } from "../../utils/authValidation";
+import { PH_MOBILE_NATIONAL_INPUT_ERROR, sanitizePhoneFieldInput, sanitizePhMobileNationalInput } from "../../utils/authValidation";
 import { sanitizeUnsupportedTextInput } from "../../utils/textFieldValidation";
 
 const TextField = forwardRef(function TextField({
@@ -32,6 +32,8 @@ const TextField = forwardRef(function TextField({
   onBlur,
   style,
   maxLength = 160,
+  fixedPrefix,
+  onInputErrorChange,
   ...props
 }, forwardedRef) {
   const generatedId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -40,6 +42,18 @@ const TextField = forwardRef(function TextField({
   const [focused, setFocused] = useState(false);
   const [blockedInputError, setBlockedInputError] = useState("");
   const handleChangeText = (nextValue) => {
+    if (fixedPrefix === "+63") {
+      const nationalNumber = sanitizePhMobileNationalInput(nextValue);
+      if (nationalNumber === null) {
+        setBlockedInputError(PH_MOBILE_NATIONAL_INPUT_ERROR);
+        onInputErrorChange?.(true);
+        return;
+      }
+      setBlockedInputError("");
+      onInputErrorChange?.(false);
+      onChangeText?.(nationalNumber);
+      return;
+    }
     if (keyboardType === "phone-pad" && sanitizePhoneFieldInput(nextValue, value) !== nextValue) {
       setBlockedInputError("Use digits and standard phone formatting only.");
       return;
@@ -66,46 +80,59 @@ const TextField = forwardRef(function TextField({
         </Text>
       ) : null}
 
-      <TextInput
-        accessibilityLabel={label}
-        ref={forwardedRef}
-        value={value}
-        maxLength={maxLength}
-        onChangeText={handleChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={COLORS.textSecondary}
-        keyboardType={keyboardType ?? "default"}
-        autoCapitalize={autoCapitalize ?? (props.secureTextEntry ? "none" : "sentences")}
-        autoCorrect={props.secureTextEntry ? false : undefined}
-        spellCheck={props.secureTextEntry ? false : undefined}
-        inputAccessoryViewID={usesAccessory ? accessoryId : inputAccessoryViewID}
-        onSubmitEditing={onSubmitEditing || (showKeyboardDone ? Keyboard.dismiss : undefined)}
-        returnKeyType={returnKeyType || (showKeyboardDone ? "done" : undefined)}
-        blurOnSubmit={showKeyboardDone || blurOnSubmit}
-        onFocus={(event) => {
-          setFocused(true);
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setFocused(false);
-          onBlur?.(event);
-        }}
-        style={[
-          {
-            backgroundColor: COLORS.surface,
-            borderRadius: RADIUS.md,
-            paddingHorizontal: SPACING.md - 2,
-            paddingVertical: SPACING.md - 2,
-            borderColor: displayedError ? COLORS.danger : focused ? COLORS.borderFocus : COLORS.borderInput,
-            borderWidth: focused || displayedError ? 1.5 : 1,
-            fontSize: TYPE.body.fontSize,
-            color: COLORS.textPrimary,
-            minHeight: 50,
-          },
-          style,
-        ]}
-        {...props}
-      />
+      <View style={{ position: "relative" }}>
+        {fixedPrefix ? (
+          <Text
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={{ position: "absolute", zIndex: 1, left: SPACING.md, top: 15, color: COLORS.textSecondary, fontSize: TYPE.body.fontSize }}
+          >
+            {fixedPrefix}
+          </Text>
+        ) : null}
+        <TextInput
+          accessibilityLabel={label}
+          accessibilityHint={fixedPrefix === "+63" ? "The +63 country code is fixed. Enter the 10-digit mobile number without the leading zero." : undefined}
+          ref={forwardedRef}
+          value={value}
+          maxLength={fixedPrefix ? 32 : maxLength}
+          onChangeText={handleChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={COLORS.textSecondary}
+          keyboardType={keyboardType ?? "default"}
+          autoCapitalize={autoCapitalize ?? (props.secureTextEntry ? "none" : "sentences")}
+          autoCorrect={props.secureTextEntry ? false : undefined}
+          spellCheck={props.secureTextEntry ? false : undefined}
+          inputAccessoryViewID={usesAccessory ? accessoryId : inputAccessoryViewID}
+          onSubmitEditing={onSubmitEditing || (showKeyboardDone ? Keyboard.dismiss : undefined)}
+          returnKeyType={returnKeyType || (showKeyboardDone ? "done" : undefined)}
+          blurOnSubmit={showKeyboardDone || blurOnSubmit}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+          style={[
+            {
+              backgroundColor: COLORS.surface,
+              borderRadius: RADIUS.md,
+              paddingHorizontal: SPACING.md - 2,
+              paddingLeft: fixedPrefix ? 58 : undefined,
+              paddingVertical: SPACING.md - 2,
+              borderColor: displayedError ? COLORS.danger : focused ? COLORS.borderFocus : COLORS.borderInput,
+              borderWidth: focused || displayedError ? 1.5 : 1,
+              fontSize: TYPE.body.fontSize,
+              color: COLORS.textPrimary,
+              minHeight: 50,
+            },
+            style,
+          ]}
+          {...props}
+        />
+      </View>
 
       {displayedError ? (
         <Text

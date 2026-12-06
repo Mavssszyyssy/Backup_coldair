@@ -20,6 +20,32 @@ const VALID_PH_PREFIXES = new Set([
 ]);
 
 export const FORMATTED_MOBILE_INPUT_MAX_LENGTH = 32;
+export const PH_MOBILE_NATIONAL_INPUT_MAX_LENGTH = 10;
+export const PH_MOBILE_NATIONAL_INPUT_ERROR = "Enter a valid Philippine mobile number. Use 10 digits after the fixed +63; letters are not allowed.";
+
+export function toPhMobileNationalInput(value = "") {
+  const text = String(value ?? "").trim();
+  const digits = text.replace(/\D/g, "");
+  if (/^639\d{9}$/.test(digits)) return digits.slice(2);
+  if (/^09\d{9}$/.test(digits)) return digits.slice(1);
+  if (/^9\d{9}$/.test(digits)) return digits;
+  return text;
+}
+
+export function sanitizePhMobileNationalInput(value = "") {
+  const text = String(value ?? "");
+  if (!/^\+?[\d ()-]*$/.test(text)) return null;
+  let digits = text.replace(/\D/g, "");
+  if (text.startsWith("+")) {
+    if (!digits.startsWith("63")) return null;
+    digits = digits.slice(2);
+  } else if (digits.startsWith("63") && digits[2] === "9") {
+    digits = digits.slice(2);
+  }
+  if (digits.startsWith("09")) digits = digits.slice(1);
+  if (digits.length > PH_MOBILE_NATIONAL_INPUT_MAX_LENGTH || (digits && !digits.startsWith("9"))) return null;
+  return digits;
+}
 
 export function sanitizePhoneFieldInput(value = "", previousValue = "") {
   const text = String(value ?? "");

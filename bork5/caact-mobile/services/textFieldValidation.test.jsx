@@ -34,4 +34,6 @@ test('technician report free text rejects nonsense while retaining actual findin
   expect(serviceReportError('Water is leaking from the drain.', 'jhjhjh')).toMatch(/meaningful/);
   expect(serviceReportError('May tagas po sa drain line.', 'Nilinis ang drain at tinesting ang airflow.')).toBe('');
   expect(validateHumanText('R-32 pressure is 120 PSI.')).toBe('');
+  expect(validateHumanText('539 Test Street', { max: 180, label: 'Street address', kind: 'address' })).toBe('');
+  expect(validateHumanText('0', { max: 180, label: 'Street address', kind: 'address' })).toMatch(/meaningful/i);
 });

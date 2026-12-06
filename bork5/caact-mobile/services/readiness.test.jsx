@@ -2,10 +2,16 @@ import fs from "fs";
 import path from "path";
 import { filterAndSortProducts, getProductImageAssetKey, normalizeProduct, partitionProductsByAvailability } from "./ecommerceService";
 import {
+  getPostalCodeCoverageHint,
   getSuggestedPostalCode,
   validatePostalCodeForAddress,
 } from "./postalCodeValidation";
-import { validatePassword, validatePhone } from "../utils/authValidation";
+import {
+  sanitizePhMobileNationalInput,
+  toPhMobileNationalInput,
+  validatePassword,
+  validatePhone,
+} from "../utils/authValidation";
 import { formatUnitHorsepower } from "./unitDisplayService";
 import { formatCartHorsepower, formatCartModel } from "./cartDisplayService";
 import { resolveOrderDeliveryStatus } from "./orderStatusService";
@@ -17,6 +23,14 @@ import {
 import { resolveNotificationRoute } from "./notificationRouteService";
 
 describe("mobile customer readiness rules", () => {
+  test("fixed +63 address phone input accepts numeric local input and normalizes pastes", () => {
+    expect(sanitizePhMobileNationalInput("9123456789")).toBe("9123456789");
+    expect(sanitizePhMobileNationalInput("09123456789")).toBe("9123456789");
+    expect(sanitizePhMobileNationalInput("+63 912-345-6789")).toBe("9123456789");
+    expect(toPhMobileNationalInput("+639123456789")).toBe("9123456789");
+    expect(sanitizePhMobileNationalInput("anlala mehn")).toBeNull();
+    expect(sanitizePhMobileNationalInput("091234567891234")).toBeNull();
+  });
   test("email verification is backend-authoritative and has no device-local fallback", () => {
     const apiSource = fs.readFileSync(path.join(__dirname, "api.jsx"), "utf8");
     const contextSource = fs.readFileSync(path.join(__dirname, "../context/UserContext.jsx"), "utf8");
@@ -30,7 +44,8 @@ describe("mobile customer readiness rules", () => {
     expect(validatePostalCodeForAddress({ ...address, postalCode: "" })).toMatch(/required/i);
     expect(validatePostalCodeForAddress({ ...address, postalCode: "4102" })).toBe("");
     expect(validatePostalCodeForAddress({ ...address, postalCode: "1000" })).toMatch(/does not match/i);
-    expect(getSuggestedPostalCode(address)).toBe("4102");
+    expect(getSuggestedPostalCode(address)).toBe(""); // Bacoor has more than one valid ZIP zone.
+    expect(validatePostalCodeForAddress({ ...address, postalCode: "4135" })).toBe("");
     expect(validatePostalCodeForAddress({ ...address, city: "Quezon City", postalCode: "1100" })).toMatch(/city, province, and region/i);
 
     const pasayAddress = {
@@ -51,6 +66,20 @@ describe("mobile customer readiness rules", () => {
     expect(validatePostalCodeForAddress({ ...muntinlupaAddress, postalCode: "1770" })).toBe("");
     expect(validatePostalCodeForAddress({ ...muntinlupaAddress, postalCode: "1780" })).toBe("");
     expect(validatePostalCodeForAddress({ ...muntinlupaAddress, postalCode: "1300" })).toMatch(/does not match/i);
+
+    const malolosAddress = {
+      region: "Region III (Central Luzon)", province: "Bulacan", city: "City of Malolos", municipalityCode: "031410000",
+    };
+    expect(getSuggestedPostalCode(malolosAddress)).toBe("3000");
+    expect(validatePostalCodeForAddress({ ...malolosAddress, postalCode: "3000" })).toBe("");
+    expect(validatePostalCodeForAddress({ ...malolosAddress, postalCode: "1000" })).toMatch(/does not match/i);
+
+    const unlistedAddress = {
+      region: "Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)", province: "Special Geographic Area",
+      city: "Kadayangan", municipalityCode: "1999903000", postalCode: "9410",
+    };
+    expect(validatePostalCodeForAddress(unlistedAddress)).toBe("");
+    expect(getPostalCodeCoverageHint(unlistedAddress)).toMatch(/not published/i);
   });
 
   test("customer product filters preserve real inventory records", () => {

@@ -32,4 +32,6 @@ test('web rejects invalid text locally before network requests or mutation cache
   ]) await expect(apiRequest(route, { method: 'POST', body: JSON.stringify(body) })).rejects.toMatchObject({ status: 400, code: 'INPUT_VALIDATION', fieldErrors: expect.any(Object) });
   expect(fetch).not.toHaveBeenCalled();
   expect(validateHumanText('May tagas po sa drain line.')).toBe('');
+  expect(validateHumanText('539 Test Street', { max: 180, label: 'Street address', kind: 'address' })).toBe('');
+  expect(validateHumanText('0', { max: 180, label: 'Street address', kind: 'address' })).toMatch(/meaningful/i);
 });

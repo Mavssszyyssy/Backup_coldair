@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { translateText } from "../../../utils/customerI18n";
 import { sanitizePasswordInput } from "../../../domain/passwordStrength";
 import { sanitizeUnsupportedTextInput } from "../../../domain/textFieldValidation";
-import { sanitizePhoneFieldInput } from "../../../utils/phMobileValidation";
+import { PH_MOBILE_NATIONAL_INPUT_ERROR, sanitizePhoneFieldInput, sanitizePhMobileNationalInput } from "../../../utils/phMobileValidation";
 import BoutiqueBox from "./BoutiqueBox";
 import BoutiqueStack from "./BoutiqueStack";
 import BoutiqueText from "./BoutiqueText";
@@ -30,7 +30,10 @@ export default function BoutiqueInput({
   id,
   value,
   onChange,
+  maxLength: inputMaxLength,
+  fixedPrefix,
   autoComplete,
+  onInputErrorChange,
   ...props
 }) {
   const generatedId = useId();
@@ -44,6 +47,18 @@ export default function BoutiqueInput({
 
   const handleInputChange = (event) => {
     const nextValue = event.target.value;
+    if (type === "tel" && fixedPrefix === "+63") {
+      const nationalNumber = sanitizePhMobileNationalInput(nextValue);
+      if (nationalNumber === null) {
+        setBlockedInputError(translateText(PH_MOBILE_NATIONAL_INPUT_ERROR, language));
+        onInputErrorChange?.(true);
+        return;
+      }
+      setBlockedInputError("");
+      onInputErrorChange?.(false);
+      onChange?.({ target: { value: nationalNumber } });
+      return;
+    }
     if (type === "tel" && sanitizePhoneFieldInput(nextValue, value) !== nextValue) {
       setBlockedInputError(translateText("Use digits and standard phone formatting only.", language));
       return;
@@ -88,6 +103,14 @@ export default function BoutiqueInput({
         }}
       >
         {Icon && <Icon size={18} weight="bold" className="bq-input-icon" />}
+        {fixedPrefix ? (
+          <span
+            aria-hidden="true"
+            style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", zIndex: 2, color: BQ_COLORS.inkMuted, pointerEvents: "none" }}
+          >
+            {fixedPrefix}
+          </span>
+        ) : null}
 
         {type === "select" && searchableControl ? (
           <AddressSearchSelect
@@ -123,8 +146,9 @@ export default function BoutiqueInput({
             value={value}
             onChange={handleInputChange}
             autoComplete={autoComplete}
-            maxLength={isPassword ? 128 : type === "email" ? 254 : 160}
+            maxLength={fixedPrefix ? 32 : inputMaxLength || (isPassword ? 128 : type === "email" ? 254 : 160)}
             className={`bq-input-field ${isPassword ? "has-pass" : ""} ${inlineAction ? "has-action" : ""}`}
+            style={fixedPrefix ? { paddingLeft: 60 } : undefined}
             {...props}
           />
         )}

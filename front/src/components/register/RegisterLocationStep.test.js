@@ -50,9 +50,15 @@ it('validates and saves a manually entered location with directory codes', async
   const phone = screen.getByLabelText('Delivery mobile number');
   fireEvent.change(phone, { target: { value: 'abc09123456789' } });
   expect(phone).toHaveValue('');
-  expect(screen.getByText('Use digits and standard phone formatting only.')).toBeInTheDocument();
+  expect(screen.getAllByText(/10 digits after the fixed \+63; letters are not allowed/i).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
-  expect(screen.getByText('Phone number is required.')).toBeInTheDocument();
+  expect(screen.getAllByText(/10 digits after the fixed \+63; letters are not allowed/i).length).toBeGreaterThan(0);
+  expect(onFieldChange).not.toHaveBeenCalled();
+  expect(screen.getByText('+63')).toBeInTheDocument();
+  fireEvent.change(phone, { target: { value: '+63 912-345-6789' } });
+  fireEvent.change(phone, { target: { value: 'abc09123456789' } });
+  fireEvent.click(screen.getByRole('button', { name: /^save location$/i }));
+  expect(screen.getAllByText(/10 digits after the fixed \+63; letters are not allowed/i).length).toBeGreaterThan(0);
   expect(onFieldChange).not.toHaveBeenCalled();
   fireEvent.change(phone, { target: { value: '+63 912-345-6789' } });
   fireEvent.change(screen.getByLabelText('ZIP Code'), { target: { value: '1700' } });

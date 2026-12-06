@@ -100,7 +100,7 @@ test('uses the mobile PSGC location identities for a newly selected address', as
   fireEvent.change(screen.getByPlaceholderText('Full name'), { target: { value: 'Customer' } });
   fireEvent.change(screen.getByPlaceholderText('House/Block/Lot No., Street'), { target: { value: 'Test street' } });
   fireEvent.change(screen.getByPlaceholderText('4-digit ZIP code'), { target: { value: '1630' } });
-  fireEvent.change(screen.getByPlaceholderText('09XXXXXXXXX'), { target: { value: '09123456789' } });
+  fireEvent.change(screen.getByPlaceholderText('9XXXXXXXXX'), { target: { value: '09123456789' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save Address' }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
     regionCode: '130000000', provinceCode: 'region:130000000',
@@ -111,30 +111,34 @@ test('uses the mobile PSGC location identities for a newly selected address', as
 test('rejects an overlong phone paste instead of silently truncating it', () => {
   const onSave = vi.fn();
   render(<AddAddressModal onClose={vi.fn()} onSave={onSave} initialAddress={{
-    name: 'Customer', phone: '09123456789', region: 'Central Luzon', province: 'Bulacan',
+    name: 'Customer', phone: '09123456789', region: 'National Capital Region', regionCode: '130000000', province: 'Metro Manila', provinceCode: 'region:130000000',
     city: 'Taguig', barangay: 'Central Signal Village', street: 'Test street', postalCode: '1630',
+    municipalityCode: '137607000',
   }} />);
 
   const phone = screen.getByRole('textbox', { name: /Phone Number/ });
   expect(phone).toHaveAttribute('maxlength', '32');
+  expect(phone).toHaveValue('9123456789');
   fireEvent.change(phone, { target: { value: '091234567891234' } });
-  expect(phone).toHaveValue('091234567891234');
+  expect(phone).toHaveValue('9123456789');
   fireEvent.click(screen.getByRole('button', { name: 'Save Address' }));
 
-  expect(screen.getByRole('alert')).toHaveTextContent('Enter a Philippine mobile number');
+  expect(screen.getByRole('alert')).toHaveTextContent('10 digits after the fixed +63; letters are not allowed.');
   expect(onSave).not.toHaveBeenCalled();
 });
 
 test('rejects letters in the delivery phone number with a visible address error', () => {
   const onSave = vi.fn();
   render(<AddAddressModal onClose={vi.fn()} onSave={onSave} initialAddress={{
-    name: 'Customer', phone: '09123456789', region: 'Central Luzon', province: 'Bulacan',
+    name: 'Customer', phone: '09123456789', region: 'National Capital Region', regionCode: '130000000', province: 'Metro Manila', provinceCode: 'region:130000000',
     city: 'Taguig', barangay: 'Central Signal Village', street: 'Test street', postalCode: '1630',
+    municipalityCode: '137607000',
   }} />);
 
   fireEvent.change(screen.getByRole('textbox', { name: /Phone Number/ }), { target: { value: 'anlala mehn' } });
+  fireEvent.change(screen.getByPlaceholderText('Home, Office, Condo'), { target: { value: 'Home' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save Address' }));
 
-  expect(screen.getByRole('alert')).toHaveTextContent('Enter a Philippine mobile number such as 09123456789 or +639123456789.');
+  expect(screen.getByRole('alert')).toHaveTextContent('10 digits after the fixed +63; letters are not allowed.');
   expect(onSave).not.toHaveBeenCalled();
 });

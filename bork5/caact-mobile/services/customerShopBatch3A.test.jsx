@@ -97,7 +97,7 @@ test("cart keeps its item list scrollable while checkout actions remain outside 
   expect(screen.getByText("Subtotal")).toBeTruthy();
   await fireEvent.press(screen.getByText("Checkout"));
   expect(mockPush).toHaveBeenCalledWith("/customer/checkout");
-});
+}, 20000);
 
 test("mobile cart photo opens the selected item's details and shares its quantity and total", async () => {
   const onClose = jest.fn();

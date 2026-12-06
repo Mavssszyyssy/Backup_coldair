@@ -4,12 +4,13 @@ import { useEffect, useId, useState } from 'react';
 import { resolveSavedAddressCodes } from '../../domain/location/psgcAddressService';
 import { useAddressOptions } from '../../domain/location/useAddressOptions';
 import {
+  getPostalCodeCoverageHint,
   getSuggestedPostalCode,
   validatePostalCodeForAddress,
 } from '../../domain/location/postalCodeValidation';
 import { translateText } from '../../utils/customerI18n';
 import { sanitizeUnsupportedTextInput, validateHumanText } from '../../domain/textFieldValidation';
-import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, validateDeliveryPhone } from '../../utils/phMobileValidation';
+import { canonicalizePhMobile, PH_MOBILE_NATIONAL_INPUT_ERROR, PH_MOBILE_NATIONAL_INPUT_MAX_LENGTH, sanitizePhMobileNationalInput, toPhMobileNationalInput, validateDeliveryPhone } from '../../utils/phMobileValidation';
 import './AddAddressModal.css';
 
 const includeSavedLocation = (options, savedValue) =>
@@ -66,11 +67,12 @@ function AddAddressModal({
     city: initialAddress?.city || '',
     municipalityCode: initialAddress?.municipalityCode || '',
     postalCode: initialAddress?.postalCode || '',
-    phone: initialAddress?.phone || '',
+    phone: toPhMobileNationalInput(initialAddress?.phone || ''),
     isDefault: Boolean(initialAddress?.isDefault)
   });
   
   const [serverMessage, setServerMessage] = useState('');
+  const [phoneInputRejected, setPhoneInputRejected] = useState(false);
   const addressOptions = useAddressOptions(address);
   const regions = includeSavedLocation(addressOptions.regions, address.region);
   const provinces = includeSavedLocation(addressOptions.provinces, address.province);
@@ -90,7 +92,16 @@ function AddAddressModal({
 
   const setAddressField = (field, value) => {
     if (['label', 'street'].includes(field)) value = sanitizeUnsupportedTextInput(value, address[field]);
-    if (serverMessage) setServerMessage('');
+    if (field === 'phone') {
+      value = sanitizePhMobileNationalInput(value);
+      if (value === null) {
+        setPhoneInputRejected(true);
+        setServerMessage(PH_MOBILE_NATIONAL_INPUT_ERROR);
+        return;
+      }
+      setPhoneInputRejected(false);
+    }
+    if (serverMessage && (field === 'phone' || !phoneInputRejected)) setServerMessage('');
     setAddress((prev) => {
       if (field === 'region') {
         return { ...prev, region: value, regionCode: regions.find((item) => item.name === value)?.code || '', province: '', provinceCode: '', city: '', municipalityCode: '', barangay: '', submunicipalityCode: '', postalCode: '' };
@@ -106,6 +117,10 @@ function AddAddressModal({
     });
   };
   const handleSubmit = () => {
+    if (phoneInputRejected) {
+      setServerMessage(PH_MOBILE_NATIONAL_INPUT_ERROR);
+      return;
+    }
     const normalized = {
       ...address,
       name: address.name.trim(),
@@ -163,7 +178,7 @@ function AddAddressModal({
               <button
                 type="button"
                 className="address-editor-error-dismiss"
-                onClick={() => setServerMessage('')}
+                onClick={() => { setServerMessage(''); setPhoneInputRejected(false); }}
                 aria-label={t('Dismiss address error')}
               >
                 ×
@@ -248,18 +263,22 @@ function AddAddressModal({
                 autoComplete="postal-code"
                 onChange={(e) => setAddressField('postalCode', e.target.value.replace(/\D/g, '').slice(0, 4))}
               />
+              {getPostalCodeCoverageHint(address) ? <p className="address-editor-field-hint" role="note">{t(getPostalCodeCoverageHint(address))}</p> : null}
             </div>
             <div className="address-editor-field">
               <label htmlFor="address-editor-phone">{t('Phone Number')} *</label>
-              <input
-                id="address-editor-phone"
-                type="tel"
-                placeholder="09XXXXXXXXX"
-                value={address.phone}
-                autoComplete="tel"
-                maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH}
-              onChange={(e) => setAddressField('phone', e.target.value)}
-              />
+              <div className="address-editor-phone-input">
+                <span aria-hidden="true">+63</span>
+                <input
+                  id="address-editor-phone"
+                  type="tel"
+                  placeholder="9XXXXXXXXX"
+                  value={address.phone}
+                  autoComplete="tel"
+                  maxLength={32}
+                  onChange={(e) => setAddressField('phone', e.target.value)}
+                />
+              </div>
             </div>
           </div>
           <div className="address-editor-default">

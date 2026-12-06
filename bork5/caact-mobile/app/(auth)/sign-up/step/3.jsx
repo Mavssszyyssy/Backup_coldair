@@ -24,8 +24,9 @@ import {
   getPhilippineRegions,
   getProvincesByRegion,
 } from "../../../../services/philippineAddressService";
-import { canonicalizePhMobile, FORMATTED_MOBILE_INPUT_MAX_LENGTH, validatePhone, validateRequired } from "../../../../utils/authValidation";
-import { getSuggestedPostalCode, validatePostalCodeForAddress } from "../../../../services/postalCodeValidation";
+import { canonicalizePhMobile, PH_MOBILE_NATIONAL_INPUT_ERROR, PH_MOBILE_NATIONAL_INPUT_MAX_LENGTH, toPhMobileNationalInput, validatePhone, validateRequired } from "../../../../utils/authValidation";
+import { getPostalCodeCoverageHint, getSuggestedPostalCode, validatePostalCodeForAddress } from "../../../../services/postalCodeValidation";
+import { validateHumanText } from "../../../../utils/textFieldValidation";
 import { hasAllLegalConsents, LEGAL_VERSION } from "../../../../services/legalConsent";
 import { useRegistrationDraft } from "../../../../context/RegistrationDraftContext";
 import { useUserContext } from "../../../../context/UserContext";
@@ -37,6 +38,7 @@ export default function SignUpStep3() {
   const { draft, updateDraft } = useRegistrationDraft();
   const { register } = useUserContext();
   const [submittingAction, setSubmittingAction] = useState(null);
+  const [phoneInputRejected, setPhoneInputRejected] = useState(false);
   const [form, setForm] = useState({
     region: draft.address.region || "",
     regionCode: draft.address.regionCode || "",
@@ -275,7 +277,11 @@ export default function SignUpStep3() {
         const error = validateRequired(form[field], label);
         if (error) nextErrors[field] = t(error);
       });
-      const phoneError = validatePhone(form.phone);
+      const streetQualityError = validateHumanText(form.thoroughfare, { max: 180, label: "Street address", kind: "address" });
+      if (streetQualityError && !nextErrors.thoroughfare) nextErrors.thoroughfare = t(streetQualityError);
+      const phoneError = phoneInputRejected
+        ? PH_MOBILE_NATIONAL_INPUT_ERROR
+        : validatePhone(form.phone);
       if (phoneError) nextErrors.phone = t(phoneError);
       const postalCodeError = validatePostalCodeForAddress({ ...form, city: form.municipality });
       if (postalCodeError) nextErrors.postalCode = t(postalCodeError);
@@ -423,11 +429,13 @@ export default function SignUpStep3() {
           />
           <TextField
             label={t("Delivery mobile number")}
-            maxLength={FORMATTED_MOBILE_INPUT_MAX_LENGTH}
-            value={form.phone}
+            fixedPrefix="+63"
+            maxLength={PH_MOBILE_NATIONAL_INPUT_MAX_LENGTH}
+            value={toPhMobileNationalInput(form.phone)}
+            onInputErrorChange={setPhoneInputRejected}
             onChangeText={(value) => updateField("phone", value)}
             keyboardType="phone-pad"
-            placeholder="09XXXXXXXXX"
+            placeholder="9XXXXXXXXX"
             error={errors.phone}
             showKeyboardDone
           />
@@ -438,6 +446,7 @@ export default function SignUpStep3() {
             onChangeText={(value) => updateField("postalCode", value.replace(/\D/g, ""))}
             keyboardType="number-pad"
             error={errors.postalCode}
+            helperText={getPostalCodeCoverageHint({ ...form, city: form.municipality }) ? t(getPostalCodeCoverageHint({ ...form, city: form.municipality })) : ""}
             showKeyboardDone
           />
           <TextField
