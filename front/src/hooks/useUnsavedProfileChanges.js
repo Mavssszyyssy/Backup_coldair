@@ -4,11 +4,14 @@ import { confirmDialog } from "../utils/dialog";
 
 export default function useUnsavedProfileChanges(dirty, saving, t) {
   const pendingConfirmation = useRef(null);
-  const shouldBlock = useCallback(({ currentLocation, nextLocation }) => (
-    (dirty || saving) && (
+  const formState = useRef({ dirty, saving });
+  formState.current = { dirty, saving };
+  const shouldBlock = useCallback(({ currentLocation, nextLocation }) => {
+    const { dirty: hasUnsavedChanges, saving: isSaving } = formState.current;
+    return (hasUnsavedChanges || isSaving) && (
       currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search
-    )
-  ), [dirty, saving]);
+    );
+  }, []);
   const blocker = useBlocker(shouldBlock);
 
   const confirmDiscard = useCallback(async () => {
