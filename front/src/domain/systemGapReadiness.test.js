@@ -95,11 +95,13 @@ describe("cross-surface readiness gaps", () => {
     const app = source("src/App.js");
     const sidebar = source("src/components/SUPERADMIN/Common/SuperAdminSidebar.js");
     const dashboard = source("src/components/SUPERADMIN/Dashboard/SuperAdminDashboard.js");
+    const sharedOverview = source("src/components/common/CommerceOverview.jsx");
     expect(app).not.toContain("SuperAdminSales");
     expect(app).not.toContain('/superadmin/sales');
     expect(sidebar).not.toContain("Processing Sales");
     expect(dashboard).not.toContain('/superadmin/sales');
-    expect(dashboard).toContain("SalesTrendChart");
+    expect(dashboard).toContain("CommerceOverview");
+    expect(sharedOverview).toContain("SalesTrendChart");
   });
 
   test("branch admins see a fixed QR branch scope while Superadmin keeps the branch filter", () => {

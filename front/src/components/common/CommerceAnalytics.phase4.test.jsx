@@ -15,6 +15,18 @@ it('shows only the month for a single year and adds the full year for mixed data
   expect(screen.getByText('Jan 2026')).toBeInTheDocument();
 });
 
+it('lets users select a calendar bucket in order count mode without inventing a bar for zero', () => {
+  const { container } = render(<SalesTrendChart metric="orders" data={[
+    { month: "2026-01", sales: 700.25, orders: 1 },
+    { month: "2026-02", sales: 0, orders: 0 },
+    { month: "2026-03", sales: 1400.50, orders: 2 },
+  ]} />);
+  expect(container.querySelectorAll(".commerce-bar-fill")[1]).toHaveStyle({ height: "0%" });
+  fireEvent.click(screen.getByRole("button", { name: /Jan 2026: ₱700.25/ }));
+  expect(container.querySelector(".commerce-chart-detail")).toHaveTextContent("Selected period · Jan 2026");
+  expect(screen.getByRole("button", { name: /Jan 2026:/ })).toHaveAttribute("aria-pressed", "true");
+});
+
 it('keeps cancelled red regardless of segment order and shows counts in a touch-readable legend', () => {
   const data = [
     { key: 'cancelled', label: 'Cancelled', count: 2 },

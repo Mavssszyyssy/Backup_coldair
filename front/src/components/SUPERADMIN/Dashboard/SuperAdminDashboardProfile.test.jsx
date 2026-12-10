@@ -57,7 +57,7 @@ test("keeps branch and period controls together while applying and clearing a va
   expect(screen.getByRole("combobox", { name: "Branch" })).toHaveValue("Bulacan");
   fireEvent.click(screen.getByRole("button", { name: "Clear range" }));
   expect(screen.getByRole("combobox", { name: "Branch" })).toHaveValue("Bulacan");
-  fireEvent.click(screen.getByRole("button", { name: "daily" }));
+  fireEvent.click(await screen.findByRole("button", { name: "daily" }));
   expect(screen.queryByLabelText("From Date")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "daily" })).toHaveAttribute("aria-pressed", "true");
 });

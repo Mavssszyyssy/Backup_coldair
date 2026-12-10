@@ -5,9 +5,12 @@ const COLORS = ["#2563eb", "#7c3aed", "#059669", "#d97706", "#dc2626", "#0891b2"
 export const ORDER_STAGE_COLORS = Object.freeze({
   to_pay: "#b45309",
   to_deliver: "#1d4ed8",
+  to_dispatch: "#6945bb",
   to_install: "#0e7490",
+  for_rescheduling: "#b86a0b",
   complete: "#047857",
   cancelled: "#b91c1c",
+  other_status: "#64748b",
 });
 const ACQUISITION_COLORS = Object.freeze({
   social_media: "#1d4ed8",
@@ -31,47 +34,80 @@ export const formatCurrency = (value) =>
     maximumFractionDigits: 2,
   }).format(Number(value || 0));
 
-const shortCurrency = (value) => {
-  const amount = Number(value || 0);
-  if (Math.abs(amount) >= 1000000) return `PHP ${(amount / 1000000).toFixed(1)}M`;
-  if (Math.abs(amount) >= 1000) return `PHP ${(amount / 1000).toFixed(1)}K`;
-  return `PHP ${Math.round(amount)}`;
+const compactNumber = new Intl.NumberFormat("en-PH", { notation: "compact", maximumFractionDigits: 1 });
+const number = new Intl.NumberFormat("en-PH");
+const axisStep = (max, count) => {
+  const rough = Math.max(count ? 1 : 0.01, max / 4);
+  const scale = 10 ** Math.floor(Math.log10(rough));
+  const increment = [1, 2, 2.5, 5, 10].map((size) => size * scale).find((value) => value >= rough - Number.EPSILON);
+  return count ? Math.ceil(increment) : Math.ceil(increment * 100 - 1e-9) / 100;
 };
 
 const labelForPeriod = (item, period, showYear = false) => {
   if (period === "daily") {
-    return new Date(`${item.date}T00:00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric" });
+    return new Date(`${item.date}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "UTC", ...(showYear ? { year: "numeric" } : {}) });
   }
   if (period === "monthly") {
-    return new Date(`${item.month}-01T00:00:00`).toLocaleDateString("en-PH", { month: "short", ...(showYear ? { year: "numeric" } : {}) });
+    return new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", timeZone: "UTC", ...(showYear ? { year: "numeric" } : {}) });
   }
   return item.quarter || "-";
 };
 
-export function SalesTrendChart({ data = [], period = "monthly", limit = period === "daily" ? 14 : period === "monthly" ? 12 : 8, t = (value) => value }) {
+export function SalesTrendChart({ data = [], period = "monthly", limit = Infinity, metric = "sales", t = (value) => value }) {
+  const [selectedKey, setSelectedKey] = useState("");
+  const [showTable, setShowTable] = useState(false);
   const values = Number.isFinite(limit) ? data.slice(-limit) : data;
-  const spansYears = period === "monthly" && new Set(values.map(({ month }) => month?.slice(0, 4)).filter(Boolean)).size > 1;
-  const maxValue = Math.max(1, ...values.map((item) => Number(item.sales || 0)));
-
+  const keyFor = (item) => item.date || item.month || item.quarter;
+  const spansYears = new Set(values.map((item) => keyFor(item)?.slice(0, 4)).filter(Boolean)).size > 1;
   if (!values.length) return <EmptyAnalytics text={t("No paid sales have been recorded for this period.")} />;
+  const counts = metric === "orders";
+  const metricLabel = t(counts ? "Paid orders" : "Paid revenue");
+  const metricValue = (item) => Number(item[counts ? "orders" : "sales"] || 0);
+  const formatAxis = (amount) => {
+    if (counts) return compactNumber.format(amount);
+    if (amount < 1000) return formatCurrency(amount);
+    return `₱${compactNumber.format(amount)}`;
+  };
+  const step = axisStep(Math.max(...values.map(metricValue)), counts);
+  const selected = values.find((item) => keyFor(item) === selectedKey) || values.at(-1);
 
   return (
-    <div className="commerce-trend" role="img" aria-label={`${t(period)} ${t("paid revenue bar chart")}`}>
-      <div className="commerce-trend-scale"><span>{shortCurrency(maxValue)}</span><span>0</span></div>
-      <div className="commerce-bars">
-        {values.map((item, index) => {
-          const sales = Number(item.sales || 0);
-          const height = Math.max(sales > 0 ? 5 : 0, Math.round((sales / maxValue) * 100));
-          return (
-            <div className="commerce-bar-column" key={`${labelForPeriod(item, period)}-${index}`}>
-              <div className="commerce-bar-track" title={`${labelForPeriod(item, period, true)}: ${formatCurrency(sales)} from ${item.orders || 0} paid order${item.orders === 1 ? "" : "s"}`}>
-                <div className="commerce-bar-fill" style={{ height: `${height}%` }} />
-              </div>
-              <span>{labelForPeriod(item, period, spansYears)}</span>
-            </div>
-          );
-        })}
+    <div className="commerce-chart">
+      <div className="commerce-chart-detail" aria-live="polite">
+        <span>{t("Selected period")} · {labelForPeriod(selected, period, true)}</span>
+        <strong>{formatCurrency(selected.sales)}</strong>
+        <span>{number.format(selected.orders || 0)} {t("paid orders")}</span>
       </div>
+      <div className="commerce-trend" role="group" aria-label={`${metricLabel} · ${t(period)}`}>
+        <div className="commerce-trend-scale" aria-hidden="true">
+          {[4, 3, 2, 1, 0].map((tick) => <span key={tick}>{formatAxis(tick * step)}</span>)}
+        </div>
+        <div className="commerce-bars" style={{ "--bucket-count": values.length }}>
+          {values.map((item) => {
+            const key = keyFor(item);
+            const label = labelForPeriod(item, period, true);
+            const detail = `${label}: ${formatCurrency(item.sales)} · ${number.format(item.orders || 0)} ${t("paid orders")}`;
+            return (
+              <div className="commerce-bar-column" key={key}>
+                <button type="button" className="commerce-bar-track" title={detail} aria-label={detail}
+                  aria-pressed={key === keyFor(selected)} onClick={() => setSelectedKey(key)}>
+                  <span className="commerce-bar-fill" style={{ height: `${metricValue(item) / (step * 4) * 100}%` }} />
+                </button>
+                <span className="commerce-bar-label" aria-hidden="true">{labelForPeriod(item, period, spansYears)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <details className="commerce-chart-data" onToggle={(event) => setShowTable(event.currentTarget.open)}>
+        <summary>{t("View chart data")}</summary>
+        {showTable && <div className="commerce-table-wrap">
+          <table className="commerce-table">
+            <thead><tr><th scope="col">{t("Period")}</th><th scope="col">{t("Paid revenue")}</th><th scope="col">{t("Paid orders")}</th></tr></thead>
+            <tbody>{values.map((item) => <tr key={keyFor(item)}><th scope="row">{labelForPeriod(item, period, true)}</th><td>{formatCurrency(item.sales)}</td><td>{number.format(item.orders || 0)}</td></tr>)}</tbody>
+          </table>
+        </div>}
+      </details>
     </div>
   );
 }
@@ -112,7 +148,10 @@ export function DonutChart({ title, caption, canonicalTitle = title, data = [], 
             <div className="commerce-legend-item" key={item.key || item.label || index} title={`${labelForItem(item)}: ${valueFormatter(item.value)} ${caption}`}>
               <span className="commerce-legend-dot" style={{ backgroundColor: segmentColor(canonicalTitle, item, index) }} />
               <span className="commerce-legend-label">{labelForItem(item)}</span>
-              <strong>{valueFormatter(item.value)}</strong>
+              <div className="commerce-legend-value">
+                <strong>{valueFormatter(item.value)}</strong>
+                <small>{new Intl.NumberFormat("en-PH", { style: "percent", maximumFractionDigits: 1 }).format(item.value / total)}</small>
+              </div>
             </div>
           ))}
         </div>
@@ -121,9 +160,30 @@ export function DonutChart({ title, caption, canonicalTitle = title, data = [], 
   );
 }
 
+export function OrderStageBreakdown({ data = [], t = (value) => value }) {
+  const total = data.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  const widest = Math.max(1, ...data.map((item) => Number(item.count || 0)));
+  if (!total) return <EmptyAnalytics text={t("No orders in this reporting scope.")} />;
+  return (
+    <div className="commerce-stages">
+      <div className="commerce-stages-total"><strong>{number.format(total)}</strong><span>{t("orders in scope")}</span></div>
+      <ul>
+        {data.map((stage, index) => (
+          <li key={stage.key}>
+            <div><span>{t(stage.label)}</span><strong>{number.format(stage.count || 0)}</strong></div>
+            <span className="commerce-stage-track" aria-hidden="true">
+              <span style={{ width: `${Number(stage.count || 0) / widest * 100}%`, backgroundColor: segmentColor("Order pipeline", stage, index) }} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ProductPerformance({ products = [], t = (value) => value }) {
   const values = products.slice(0, 5);
-  const maxSales = Math.max(1, ...values.map((item) => Number(item.sales || 0)));
+  const maxSales = Math.max(0.01, ...values.map((item) => Number(item.sales || 0)));
   if (!values.length) return <EmptyAnalytics text={t("No paid product sales have been recorded yet.")} />;
   return (
     <div className="commerce-ranked-list">
@@ -132,7 +192,7 @@ export function ProductPerformance({ products = [], t = (value) => value }) {
           <span className="commerce-rank">{index + 1}</span>
           <div className="commerce-ranked-detail">
             <div className="commerce-ranked-title"><span>{item.product || t("Unnamed product")}</span><strong>{formatCurrency(item.sales)}</strong></div>
-            <div className="commerce-product-track"><div style={{ width: `${Math.max(4, (Number(item.sales || 0) / maxSales) * 100)}%` }} /></div>
+            <div className="commerce-product-track" aria-hidden="true"><div style={{ width: `${Number(item.sales || 0) / maxSales * 100}%` }} /></div>
             <small>{Number(item.unitsSold || 0).toLocaleString()} {t("units sold")}</small>
           </div>
         </div>
@@ -144,6 +204,7 @@ export function ProductPerformance({ products = [], t = (value) => value }) {
 export function BranchPerformance({ branches = [], t = (value) => value }) {
   const [openBranch, setOpenBranch] = useState('');
   if (!branches.length) return <EmptyAnalytics text={t("No branch sales have been recorded yet.")} />;
+  const highestRevenue = branches.length > 1 ? Math.max(...branches.map((branch) => Number(branch.revenue || 0))) : 0;
   const totals = branches.reduce((sum, branch) => ({
     all: sum.all + Number(branch.allOrders ?? branch.orders ?? 0),
     nonCancelled: sum.nonCancelled + Number(branch.orders || 0),
@@ -157,7 +218,7 @@ export function BranchPerformance({ branches = [], t = (value) => value }) {
         <thead><tr><th>{t("Branch")}</th><th>{t("All orders")}</th><th>{t("Non-cancelled orders")}</th><th>{t("Cancelled orders")}</th><th>{t("Paid orders")}</th><th>{t("Paid revenue")}</th></tr></thead>
         <tbody>
           {branches.map((branch) => (
-            <FragmentBranch key={branch.branch} branch={branch} open={openBranch === branch.branch} onToggle={() => setOpenBranch((current) => current === branch.branch ? '' : branch.branch)} t={t} />
+            <FragmentBranch key={branch.branch} branch={branch} highestRevenue={highestRevenue} open={openBranch === branch.branch} onToggle={() => setOpenBranch((current) => current === branch.branch ? '' : branch.branch)} t={t} />
           ))}
         </tbody>
         <tfoot><tr className="commerce-table-total"><th scope="row">{t("Total")}</th><td>{totals.all.toLocaleString()}</td><td>{totals.nonCancelled.toLocaleString()}</td><td>{totals.cancelled.toLocaleString()}</td><td>{totals.paid.toLocaleString()}</td><td>{formatCurrency(totals.revenue)}</td></tr></tfoot>
@@ -166,18 +227,28 @@ export function BranchPerformance({ branches = [], t = (value) => value }) {
   );
 }
 
-function FragmentBranch({ branch, open, onToggle, t }) {
+function FragmentBranch({ branch, highestRevenue, open, onToggle, t }) {
   return <>
-    <tr><td><button type="button" className="commerce-branch-drilldown" aria-expanded={open} aria-label={`${open ? t('Hide') : t('Show')} ${branch.branch} ${t('products in paid orders')}`} onClick={onToggle}><span>{branch.branch}</span><span className={`commerce-branch-menu-icon${open ? ' is-open' : ''}`} aria-hidden="true"><i /><i /><i /></span></button></td><td>{Number(branch.allOrders ?? branch.orders ?? 0).toLocaleString()}</td><td>{Number(branch.orders || 0).toLocaleString()}</td><td>{Number(branch.cancelledOrders || 0).toLocaleString()}</td><td>{Number(branch.paidOrders || 0).toLocaleString()}</td><td>{formatCurrency(branch.revenue)}</td></tr>
+    <tr>
+      <td><button type="button" className="commerce-branch-drilldown" aria-expanded={open} aria-label={`${open ? t('Hide') : t('Show')} ${branch.branch} ${t('products in paid orders')}`} onClick={onToggle}><span>{branch.branch}</span><span className={`commerce-branch-menu-icon${open ? ' is-open' : ''}`} aria-hidden="true"><i /><i /><i /></span></button></td>
+      <td>{number.format(branch.allOrders ?? branch.orders ?? 0)}</td>
+      <td>{number.format(branch.orders || 0)}</td>
+      <td>{number.format(branch.cancelledOrders || 0)}</td>
+      <td>{number.format(branch.paidOrders || 0)}</td>
+      <td><strong>{formatCurrency(branch.revenue)}</strong>
+        {highestRevenue > 0 && <span className="commerce-branch-revenue-track" aria-hidden="true"><span style={{ width: `${Number(branch.revenue || 0) / highestRevenue * 100}%` }} /></span>}
+      </td>
+    </tr>
     {open ? <tr><td colSpan={6}><div className="commerce-branch-details"><strong>{t("Products in paid orders")}</strong>{branch.products?.length ? <><ul>{branch.products.map((item, index) => <li key={item.productId || `${item.product}-${index}`}><span>{item.product} · {Number(item.quantity || 0).toLocaleString()} {t("units")}</span><strong>{formatCurrency(item.revenue)} {t("item subtotal")}</strong></li>)}</ul><small>{t("Item subtotals can differ from paid order revenue after discounts and delivery charges.")}</small></> : <p>{t("No paid product sales recorded for this branch.")}</p>}</div></td></tr> : null}
   </>;
 }
 
 export function TechnicianPerformance({ technicians = [], t = (value) => value }) {
-  if (!technicians.length) return <EmptyAnalytics text={t("No technician performance data is available yet.")} />;
+  const completed = technicians.filter((technician) => Number(technician.completedMonth) > 0).slice(0, 5);
+  if (!completed.length) return <EmptyAnalytics text={t("No completions are recorded for these technicians this month.")} />;
   return (
     <div className="commerce-ranked-list commerce-tech-list">
-      {technicians.slice(0, 5).map((technician, index) => (
+      {completed.map((technician, index) => (
         <div className="commerce-tech-row" key={`${technician.name}-${index}`}>
           <span className="commerce-rank">{index + 1}</span>
           <span className="commerce-tech-name">{technician.name || t("Technician")}</span>
