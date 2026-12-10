@@ -8,6 +8,23 @@ const FILTER_ROLES = [
   ["superadmin", "Superadmin"],
 ];
 const DISPLAY_ROLES = [...FILTER_ROLES, ["manager", "Manager"], ["owner", "Owner"]];
+const REGISTRATION_PLATFORMS = {
+  android_app: "Android app",
+  ios_app: "iOS app",
+  mobile_web: "Mobile web",
+  tablet_web: "Tablet web",
+  desktop_web: "Desktop web",
+  web: "Web browser",
+  staff_created: "Created by staff",
+};
+const REGISTRATION_BROWSERS = {
+  chrome: "Chrome",
+  edge: "Edge",
+  firefox: "Firefox",
+  opera: "Opera",
+  safari: "Safari",
+  samsung_internet: "Samsung Internet",
+};
 const EVENTS = {
   account_deletion_requested: "Deletion requested",
   account_deletion_approved: "Deletion approved",
@@ -154,11 +171,17 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
               </>
             ) : (
               <>
-                <thead><tr>{["Username", "Email", "Date created", "Role", "Status", "Deletion"].map((item) => <th key={item} scope="col">{t(item)}</th>)}</tr></thead>
+                <thead><tr>{["Username", "Email", "Date created", "Registered from", "Role", "Status", "Deletion"].map((item) => <th key={item} scope="col">{t(item)}</th>)}</tr></thead>
                 <tbody>{rows.map((account) => <tr key={account.id}>
                   <td>{account.username || "—"}</td>
                   <td>{account.email || "—"}</td>
                   <td>{formatBusinessDateTime(account.createdAt) || "—"}</td>
+                  <td>
+                    {t(REGISTRATION_PLATFORMS[account.registrationDevice?.platform] || "Unknown")}
+                    {REGISTRATION_BROWSERS[account.registrationDevice?.browser] && (
+                      <small>{REGISTRATION_BROWSERS[account.registrationDevice.browser]}</small>
+                    )}
+                  </td>
                   <td>{roleLabel(account.role)}</td>
                   <td>{t(account.status === "disabled" ? "Disabled" : "Active")}</td>
                   <td>

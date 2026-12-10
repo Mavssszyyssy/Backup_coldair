@@ -1,4 +1,5 @@
 import { readMobileDisplay } from "./displayCache";
+import { Platform } from "react-native";
 // services/api.jsx
 // HTTP client for the Express API server in ../../backend.
 //
@@ -274,6 +275,7 @@ export async function register({
   legalConsent,
 }) {
   const { ok, status, data } = await post("/auth/register", {
+    registrationAppPlatform: ["android", "ios"].includes(Platform.OS) ? Platform.OS : undefined,
     name_first,
     name_last,
     suffix,
