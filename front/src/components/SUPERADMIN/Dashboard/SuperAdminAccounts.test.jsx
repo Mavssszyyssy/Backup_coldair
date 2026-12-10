@@ -67,6 +67,10 @@ test("the directory settles when concurrent account changes leave a page empty",
   }));
   render(<MemoryRouter initialEntries={["/superadmin/dashboard?tab=accounts"]}><SuperAdminDashboard /></MemoryRouter>);
   await screen.findByText("Mina.Reyes");
+  const roleFilter = screen.getByRole("combobox", { name: "Role" });
+  expect(within(roleFilter).getAllByRole("option").map((option) => option.textContent)).toEqual([
+    "All roles", "Customer", "Technician", "Admin", "Superadmin",
+  ]);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   expect(await screen.findByText("No accounts match these filters.")).toBeInTheDocument();
   expect(screen.queryByText("Loading accounts…")).toBeNull();

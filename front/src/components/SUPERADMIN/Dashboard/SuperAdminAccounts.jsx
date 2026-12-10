@@ -3,10 +3,11 @@ import { apiRequest } from "../../../config/api";
 import { formatBusinessDateTime } from "../../../utils/dateTime";
 import { confirmDialog } from "../../../utils/dialog";
 
-const ROLES = [
+const FILTER_ROLES = [
   ["customer", "Customer"], ["technician", "Technician"], ["admin", "Admin"],
-  ["superadmin", "Superadmin"], ["manager", "Manager"], ["owner", "Owner"],
+  ["superadmin", "Superadmin"],
 ];
+const DISPLAY_ROLES = [...FILTER_ROLES, ["manager", "Manager"], ["owner", "Owner"]];
 const EVENTS = {
   account_deletion_requested: "Deletion requested",
   account_deletion_approved: "Deletion approved",
@@ -32,7 +33,7 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
   const data = result?.url === url ? result.data : null;
   const rows = (audit ? data?.logs : data?.accounts) || [];
   const pages = Math.max(1, Math.ceil((data?.total || 0) / (data?.pageSize || 25)));
-  const roleLabel = (value) => t(ROLES.find(([key]) => key === value)?.[1] || value || "Unknown");
+  const roleLabel = (value) => t(DISPLAY_ROLES.find(([key]) => key === value)?.[1] || value || "Unknown");
 
   useEffect(() => {
     let active = true;
@@ -128,7 +129,7 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
           <label>{t("Username or email")}<input type="search" maxLength={254} value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
           <label>{t("Role")}<select value={role} onChange={(event) => { setPage(1); setRole(event.target.value); }}>
             <option value="">{t("All roles")}</option>
-            {ROLES.map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
+            {FILTER_ROLES.map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
           </select></label>
           <button type="submit">{t("Search")}</button>
           {(draft || search || role) && <button type="button" onClick={() => { setPage(1); setDraft(""); setSearch(""); setRole(""); }}>{t("Clear filters")}</button>}
