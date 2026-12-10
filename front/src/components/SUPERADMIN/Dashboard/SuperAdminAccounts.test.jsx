@@ -15,7 +15,6 @@ const account = {
   id: "customer-id", username: "Mina.Reyes", email: "mina@example.test",
   createdAt: "2026-01-25T10:00:00Z", role: "customer", status: "active",
   deletionRequestedAt: "2026-12-07T05:00:00Z", deletionRequestId: "request-id",
-  registrationDevice: { platform: "mobile_web", browser: "chrome" },
 };
 
 beforeEach(() => {
@@ -41,12 +40,12 @@ test("a Superadmin can decline or confirm permanent deletion from the dashboard 
   confirmDialog.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   render(<MemoryRouter initialEntries={["/superadmin/dashboard?tab=accounts&view=pending"]}><SuperAdminDashboard /></MemoryRouter>);
   const row = (await screen.findByText("Mina.Reyes")).closest("tr");
+  expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+    "Username", "Email", "Date created", "Role", "Status", "Deletion",
+  ]);
   expect(within(row).getByText("mina@example.test")).toBeInTheDocument();
   expect(within(row).getByText("Customer")).toBeInTheDocument();
   expect(within(row).getByText(/25 Jan 2026/)).toBeInTheDocument();
-  expect(screen.getByRole("columnheader", { name: "Registered from" })).toBeInTheDocument();
-  expect(within(row).getByText("Mobile web")).toBeInTheDocument();
-  expect(within(row).getByText("Chrome")).toBeInTheDocument();
   fireEvent.click(within(row).getByRole("button", { name: "Approve deletion" }));
   await waitFor(() => expect(within(row).getByRole("button", { name: "Approve deletion" })).toBeEnabled());
   expect(apiRequest.mock.calls.filter(([, options]) => options?.method === "PATCH")).toHaveLength(0);
@@ -64,19 +63,19 @@ test("a Superadmin can decline or confirm permanent deletion from the dashboard 
 
 test("the directory settles when concurrent account changes leave a page empty", async () => {
   apiRequest.mockImplementation(async (path) => ({
-    accounts: path.includes("page=1&") ? [{ ...account, registrationDevice: null }] : [],
+    accounts: path.includes("page=1&") ? [account] : [],
     total: 26,
     pendingCount: 1,
     pageSize: 25,
   }));
   render(<MemoryRouter initialEntries={["/superadmin/dashboard?tab=accounts"]}><SuperAdminDashboard /></MemoryRouter>);
   await screen.findByText("Mina.Reyes");
-  expect(screen.getByRole("cell", { name: "Unknown" })).toBeInTheDocument();
   const roleFilter = screen.getByRole("combobox", { name: "Role" });
   expect(within(roleFilter).getAllByRole("option").map((option) => option.textContent)).toEqual([
     "All roles", "Customer", "Technician", "Admin", "Superadmin",
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByRole("heading", { name: "Account Management" })).toHaveFocus();
   expect(await screen.findByText("No accounts match these filters.")).toBeInTheDocument();
   expect(screen.queryByText("Loading accounts…")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Previous" }));

@@ -8,23 +8,6 @@ const FILTER_ROLES = [
   ["superadmin", "Superadmin"],
 ];
 const DISPLAY_ROLES = [...FILTER_ROLES, ["manager", "Manager"], ["owner", "Owner"]];
-const REGISTRATION_PLATFORMS = {
-  android_app: "Android app",
-  ios_app: "iOS app",
-  mobile_web: "Mobile web",
-  tablet_web: "Tablet web",
-  desktop_web: "Desktop web",
-  web: "Web browser",
-  staff_created: "Created by staff",
-};
-const REGISTRATION_BROWSERS = {
-  chrome: "Chrome",
-  edge: "Edge",
-  firefox: "Firefox",
-  opera: "Opera",
-  safari: "Safari",
-  samsung_internet: "Samsung Internet",
-};
 const EVENTS = {
   account_deletion_requested: "Deletion requested",
   account_deletion_approved: "Deletion approved",
@@ -41,6 +24,7 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const headingRef = useRef(null);
   const actionInProgress = useRef(false);
   const audit = view === "audit";
   const pending = view === "pending";
@@ -77,6 +61,12 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
     setPage(1);
     setNotice("");
     onViewChange(next);
+  };
+
+  const changePage = (nextPage) => {
+    setPage(nextPage);
+    headingRef.current?.focus({ preventScroll: true });
+    headingRef.current?.scrollIntoView?.({ block: "start" });
   };
 
   const review = async (account, decision) => {
@@ -125,7 +115,7 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
     <section className="commerce-panel super-accounts" aria-labelledby="super-accounts-heading">
       <div className="commerce-panel-header">
         <div>
-          <h2 id="super-accounts-heading">{t("Account Management")}</h2>
+          <h2 id="super-accounts-heading" ref={headingRef} tabIndex={-1}>{t("Account Management")}</h2>
           <p>{t("Find accounts across all branches, review deletion requests, and see past decisions.")}</p>
         </div>
         <button type="button" onClick={() => setRefresh((value) => value + 1)} disabled={busy}>{t("Refresh")}</button>
@@ -157,7 +147,7 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
       {!data && !error && <p role="status">{t("Loading accounts…")}</p>}
       {data && (rows.length ? (
         <div className="commerce-table-wrap" tabIndex={0} aria-label={t(audit ? "Account audit log" : pending ? "Deletion requests" : "All accounts")}>
-          <table className="commerce-table">
+          <table className={`commerce-table ${audit ? "super-accounts-audit-table" : "super-accounts-directory-table"}`}>
             {audit ? (
               <>
                 <thead><tr>{["Date", "Action", "Account", "Role", "Performed by"].map((item) => <th key={item} scope="col">{t(item)}</th>)}</tr></thead>
@@ -171,17 +161,11 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
               </>
             ) : (
               <>
-                <thead><tr>{["Username", "Email", "Date created", "Registered from", "Role", "Status", "Deletion"].map((item) => <th key={item} scope="col">{t(item)}</th>)}</tr></thead>
+                <thead><tr>{["Username", "Email", "Date created", "Role", "Status", "Deletion"].map((item) => <th key={item} scope="col">{t(item)}</th>)}</tr></thead>
                 <tbody>{rows.map((account) => <tr key={account.id}>
                   <td>{account.username || "—"}</td>
                   <td>{account.email || "—"}</td>
                   <td>{formatBusinessDateTime(account.createdAt) || "—"}</td>
-                  <td>
-                    {t(REGISTRATION_PLATFORMS[account.registrationDevice?.platform] || "Unknown")}
-                    {REGISTRATION_BROWSERS[account.registrationDevice?.browser] && (
-                      <small>{REGISTRATION_BROWSERS[account.registrationDevice.browser]}</small>
-                    )}
-                  </td>
                   <td>{roleLabel(account.role)}</td>
                   <td>{t(account.status === "disabled" ? "Disabled" : "Active")}</td>
                   <td>
@@ -205,8 +189,8 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
       {data && <div className="super-accounts-pagination">
         <span>{data.total.toLocaleString()} {t(audit ? "events" : "accounts")} · {t("Page")} {page} {t("of")} {pages}</span>
         <div>
-          <button type="button" disabled={page <= 1 || busy} onClick={() => setPage(page - 1)}>{t("Previous")}</button>
-          <button type="button" disabled={page >= pages || busy} onClick={() => setPage(page + 1)}>{t("Next")}</button>
+          <button type="button" disabled={page <= 1 || busy} onClick={() => changePage(page - 1)}>{t("Previous")}</button>
+          <button type="button" disabled={page >= pages || busy} onClick={() => changePage(page + 1)}>{t("Next")}</button>
         </div>
       </div>}
     </section>
