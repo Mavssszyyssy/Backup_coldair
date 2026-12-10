@@ -48,9 +48,8 @@ const labelForPeriod = (item, period, showYear = false) => {
   return item.quarter || "-";
 };
 
-export function SalesTrendChart({ data = [], period = "monthly", t = (value) => value }) {
-  const limit = period === "daily" ? 14 : period === "monthly" ? 12 : 8;
-  const values = data.slice(-limit);
+export function SalesTrendChart({ data = [], period = "monthly", limit = period === "daily" ? 14 : period === "monthly" ? 12 : 8, t = (value) => value }) {
+  const values = Number.isFinite(limit) ? data.slice(-limit) : data;
   const spansYears = period === "monthly" && new Set(values.map(({ month }) => month?.slice(0, 4)).filter(Boolean)).size > 1;
   const maxValue = Math.max(1, ...values.map((item) => Number(item.sales || 0)));
 

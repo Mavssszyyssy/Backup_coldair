@@ -455,6 +455,9 @@ export function UserProvider({ children }) {
     }
   };
 
+  const readMyDeletionRequest = useCallback(() => api.getAccountDeletionRequest(token), [token]);
+  const requestMyAccountDeletion = useCallback((payload) => api.submitAccountDeletionRequest(token, payload), [token]);
+
   const completeTechnicianOnboarding = async (payload) => {
     if (!token) return { success: false, error: "Please sign in again." };
     try {
@@ -573,6 +576,8 @@ export function UserProvider({ children }) {
       updateLanguage,
       completeTechnicianOnboarding,
       changeMyPassword,
+      readMyDeletionRequest,
+      requestMyAccountDeletion,
       saveDeliveryAddress,
       deleteDeliveryAddress,
       makeDefaultDeliveryAddress,

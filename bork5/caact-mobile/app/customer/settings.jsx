@@ -5,6 +5,7 @@ import { Alert, Keyboard, Text, TouchableOpacity, View } from "react-native";
 
 import CustomerScreen from "../../components/customer/CustomerScreen";
 import CustomerSettingsRow, { CustomerEditAction } from "../../components/customer/CustomerSettingsRow";
+import AccountDeletionRequest from "../../components/ui/AccountDeletionRequest";
 import BottomSheetSelect from "../../components/ui/BottomSheetSelect";
 import Button from "../../components/ui/Button";
 import Section from "../../components/ui/Section";
@@ -510,6 +511,9 @@ export default function CustomerSettingsScreen() {
         </Section>
         <Section title={t("Password & sign-in")}>
           <CustomerSettingsRow icon="key-sharp" title={t("Reset Password")} subtitle={t("Verify your current password and choose a new one.")} onPress={() => { setAddressForm(null); setEditingProfile(false); setSecurityMode("password"); }} />
+        </Section>
+        <Section title={t("Account deletion")}>
+          <AccountDeletionRequest t={t} />
         </Section>
         <Section title={t("Preferences")} right={<Ionicons name="language-outline" size={22} color={COLORS.primary} />}>
           <Text style={{ color: COLORS.textPrimary, fontWeight: FONT.bold, marginBottom: SPACING.xs }}>{t("Language")}</Text>

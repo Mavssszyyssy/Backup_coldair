@@ -488,12 +488,12 @@ export async function toggleStatus(token, userId, status) {
 }
 
 /**
- * Delete a user.
+ * Request deletion of a managed account for Superadmin review.
  */
 export async function deleteUser(token, userId) {
-  const { ok, data } = await del(`/users/${userId}`, token);
-  if (ok) return { success: true };
-  return { success: false, error: getErrorMessage(data, "Delete failed.") };
+  const { ok, data } = await post(`/users/account-directory/${encodeURIComponent(userId)}/deletion-request`, {}, token);
+  if (ok) return { success: true, ...data };
+  return { success: false, error: getErrorMessage(data, "Unable to request account deletion.") };
 }
 
 // ---------------------------------------------------------------------------
@@ -537,6 +537,18 @@ export async function changeAccountPassword(token, payload) {
   const { ok, data } = await patch("/users/password", payload, token);
   return ok ? { success: true, user: data.user, token: data.token, message: data.message }
     : { success: false, error: getErrorMessage(data, "Unable to reset your password.") };
+}
+
+export async function getAccountDeletionRequest(token) {
+  const { ok, data } = await get("/users/account/deletion-request", token);
+  if (!ok) throw new Error(getErrorMessage(data, "Unable to load deletion request status."));
+  return data;
+}
+
+export async function submitAccountDeletionRequest(token, payload) {
+  const { ok, data } = await post("/users/account/deletion-request", payload, token);
+  if (!ok) throw new Error(getErrorMessage(data, "Unable to send your deletion request."));
+  return data;
 }
 
 export async function completeTechnicianOnboarding(token, payload) {

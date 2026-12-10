@@ -342,14 +342,11 @@ export const UserProvider = ({ children }) => {
     return result;
   };
 
-  const deleteAccount = async (payload = {}) => {
-    const result = await apiRequest("/users/account", {
-      method: "DELETE",
+  const requestAccountDeletion = (payload = {}) =>
+    apiRequest("/users/account/deletion-request", {
+      method: "POST",
       body: JSON.stringify(payload),
     });
-    logout();
-    return result;
-  };
 
   const showAuthRequiredPrompt = (
     message = "Please log in to access this feature.",
@@ -393,7 +390,7 @@ export const UserProvider = ({ children }) => {
     updateNotifications,
     updateSettings,
     changePassword,
-    deleteAccount,
+    requestAccountDeletion,
     showAuthRequiredPrompt,
     hideAuthRequiredPrompt,
     getUserByEmail,

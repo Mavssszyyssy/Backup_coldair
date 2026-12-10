@@ -9,6 +9,8 @@ const mockUpdateAccount = jest.fn();
 const mockSaveAddress = jest.fn();
 const mockLanguageUpdate = jest.fn();
 const mockLogout = jest.fn();
+const mockReadDeletion = jest.fn();
+const mockRequestDeletion = jest.fn();
 const mockConfirmAction = jest.fn();
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
@@ -33,9 +35,12 @@ jest.mock("expo-router", () => ({
 jest.mock("../context/UserContext", () => ({
   useUserContext: () => ({
     current: mockCustomer,
+    token: "test-session",
     logout: mockLogout,
     updateMyAccount: mockUpdateAccount,
     changeMyPassword: mockChangePassword,
+    readMyDeletionRequest: mockReadDeletion,
+    requestMyAccountDeletion: mockRequestDeletion,
     saveDeliveryAddress: mockSaveAddress,
     deleteDeliveryAddress: jest.fn(),
     updateLanguage: mockLanguageUpdate,
@@ -60,8 +65,23 @@ beforeEach(() => {
   mockCustomer.addresses = [];
   mockCustomer.phone = "09123456789";
   mockChangePassword.mockResolvedValue({ success: true });
+  mockReadDeletion.mockResolvedValue({ status: "none", requiresPassword: true });
   mockLanguageUpdate.mockResolvedValue({ success: true });
 });
+
+test("the customer can request deletion from mobile settings and stays signed in", async () => {
+  mockRequestDeletion.mockResolvedValue({ status: "pending" });
+  await render(<CustomerSettingsScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Request account deletion" }));
+  const send = screen.getByRole("button", { name: "Send deletion request" });
+  expect(send.props.accessibilityState.disabled).toBe(true);
+  await fireEvent.changeText(screen.getByLabelText("Current Password"), "ExamplePassword1!");
+  await fireEvent.changeText(screen.getByLabelText("Type DELETE to confirm"), "DELETE");
+  await fireEvent.press(send);
+  expect(await screen.findByText("Account deletion request pending Superadmin review.")).toBeTruthy();
+  expect(mockRequestDeletion).toHaveBeenCalledWith({ password: "ExamplePassword1!", confirmText: "DELETE" });
+  expect(mockLogout).not.toHaveBeenCalled();
+}, 10000);
 
 test("customer language selection shows a brief confirmation in the selected language", async () => {
   await render(<CustomerSettingsScreen />);
@@ -206,7 +226,7 @@ test("Account keeps password reset actionable and places Language in Preferences
   expect(screen.queryByText(/learn how email codes/i)).toBeNull();
   expect(screen.queryByText("Email Sign-in Verification")).toBeNull();
   expect(screen.getAllByRole("header").map((node) => node.props.children)).toEqual([
-    "Personal details", "Delivery Addresses", "Password & sign-in", "Preferences", "Help & Support", "Session",
+    "Personal details", "Delivery Addresses", "Password & sign-in", "Account deletion", "Preferences", "Help & Support", "Session",
   ]);
   expect(screen.getByLabelText("Language").props.accessibilityRole).toBe("radiogroup");
   expect(screen.getByRole("radio", { name: "English" }).props.accessibilityState.checked).toBe(true);

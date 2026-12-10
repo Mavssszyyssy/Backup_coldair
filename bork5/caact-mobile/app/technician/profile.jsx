@@ -8,6 +8,7 @@ import TechnicianScreen, {
 } from "../../components/technician/TechnicianScreen";
 import TechButton from "../../components/technician/TechButton";
 import Card from "../../components/ui/Card";
+import AccountDeletionRequest from "../../components/ui/AccountDeletionRequest";
 import StickyActionBar from "../../components/ui/StickyActionBar";
 import TextField from "../../components/ui/TextField";
 import { COLORS, FONT, SPACING } from "../../constants/theme";
@@ -358,6 +359,10 @@ export default function TechProfile() {
                 />
               }
             />
+          </Card>
+          <Card>
+            <ProfileSectionHeader title={t("Account deletion")} />
+            <AccountDeletionRequest t={t} />
           </Card>
         </>
       ) : (

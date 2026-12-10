@@ -1,178 +1,87 @@
-import { WarningDiamond } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../../config/api";
 import { translateText } from "../../utils/customerI18n";
-import BoutiqueBox from "../common/boutique/BoutiqueBox";
 import BoutiqueButton from "../common/boutique/BoutiqueButton";
 import BoutiqueCard from "../common/boutique/BoutiqueCard";
 import BoutiqueInput from "../common/boutique/BoutiqueInput";
 import BoutiqueStack from "../common/boutique/BoutiqueStack";
 import BoutiqueText from "../common/boutique/BoutiqueText";
-import { BQ_COLORS } from "../common/boutique/BoutiqueTheme";
 import AccountSecurityManagement from "../security/AccountSecurityManagement";
 
-function AccountSettings({
-  user,
-  onChangePassword,
-  onDeleteAccount,
-}) {
+function AccountSettings({ user, onChangePassword, onRequestAccountDeletion }) {
   const t = (value) => translateText(value, user?.preferences?.language);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deleteData, setDeleteData] = useState({
-    password: "",
-    confirmText: "",
-  });
-  const [loadingDelete, setLoadingDelete] = useState(false);
+  const [request, setRequest] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [password, setPassword] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
 
-  const usesLocalPassword = Boolean(
-    user?.authProvider !== "google" || user?.passwordHash,
-  );
+  useEffect(() => {
+    let active = true;
+    setError("");
+    apiRequest("/users/account/deletion-request", { fresh: true })
+      .then((result) => { if (active) setRequest(result); })
+      .catch((failure) => { if (active) setError(failure.message || "Unable to load deletion request status."); });
+    return () => { active = false; };
+  }, [refresh]);
 
-  const handleDeleteAccount = async () => {
-    if (deleteData.confirmText.trim().toUpperCase() !== "DELETE") {
-      alert(t("Please type DELETE to continue."));
-      return;
-    }
-    if (usesLocalPassword && !deleteData.password) {
-      alert(t("Password confirmation is required."));
-      return;
-    }
+  const close = () => {
+    setOpen(false);
+    setConfirmText("");
+    setPassword("");
+    setError("");
+  };
 
-    setLoadingDelete(true);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setError("");
     try {
-      await onDeleteAccount({
-        password: deleteData.password,
-        confirmText: deleteData.confirmText,
-      });
+      const result = await onRequestAccountDeletion({ confirmText, password });
+      setRequest(result);
+      close();
+    } catch (failure) {
+      setError(failure.message || "Unable to send your deletion request.");
     } finally {
-      setLoadingDelete(false);
+      setSending(false);
     }
   };
 
   return (
     <BoutiqueCard padding={32}>
       <BoutiqueStack gap={32}>
-        <AccountSecurityManagement
-          user={user}
-          onChangePassword={onChangePassword}
-        />
-
-        <BoutiqueStack gap={16}>
-          <BoutiqueBox
-            direction="row"
-            align="center"
-            justify="space-between"
-            padding="20px"
-            background={BQ_COLORS.surfaceAlt}
-            style={{
-              borderRadius: "16px",
-              cursor: "pointer",
-              border: "1px solid #fee2e2",
-            }}
-            onClick={() => setShowDeleteModal(true)}
-          >
-            <BoutiqueStack gap={4}>
-              <BoutiqueText weight={700} color={BQ_COLORS.danger}>
-                {t("Delete Account")}
-              </BoutiqueText>
-              <BoutiqueText size="13px" color={BQ_COLORS.inkMuted}>
-                {t("This action is irreversible. Your profile will be removed.")}
-              </BoutiqueText>
-            </BoutiqueStack>
-            <BoutiqueText weight={800} color={BQ_COLORS.danger}>
-              →
-            </BoutiqueText>
-          </BoutiqueBox>
-        </BoutiqueStack>
+        <AccountSecurityManagement user={user} onChangePassword={onChangePassword} />
+        <section aria-labelledby="account-deletion-heading">
+          <BoutiqueStack gap={12}>
+            <BoutiqueText id="account-deletion-heading" variant="h2">{t("Account deletion")}</BoutiqueText>
+            <BoutiqueText>{t("A Superadmin reviews your request. You can use your account while it is pending.")}</BoutiqueText>
+            {error && <p role="alert">{t(error)}</p>}
+            {!request && (error
+              ? <BoutiqueButton type="button" variant="outline" onClick={() => setRefresh((value) => value + 1)}>{t("Retry")}</BoutiqueButton>
+              : <p role="status">{t("Loading deletion request status…")}</p>)}
+            {request?.status === "pending" && <p role="status">{t("Account deletion request pending Superadmin review.")}</p>}
+            {request?.status === "rejected" && <p role="status">{t("Your last deletion request was declined.")}</p>}
+            {request?.restriction && <p>{t(request.restriction)}</p>}
+            {request && request.status !== "pending" && !request.restriction && !open && (
+              <BoutiqueButton type="button" variant="outline" onClick={() => setOpen(true)}>{t("Request account deletion")}</BoutiqueButton>
+            )}
+            {open && (
+              <form onSubmit={submit}>
+                <BoutiqueStack gap={14}>
+                  <BoutiqueText>{t("If approved, your account will be permanently removed from use.")}</BoutiqueText>
+                  {request?.requiresPassword && <BoutiqueInput type="password" autoComplete="current-password" label={t("Current Password")} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} disabled={sending} required />}
+                  <BoutiqueInput label={t("Type DELETE to confirm")} maxLength={6} value={confirmText} onChange={(event) => setConfirmText(event.target.value)} disabled={sending} required />
+                  <BoutiqueButton type="submit" variant="cancel" loading={sending} disabled={confirmText.trim().toUpperCase() !== "DELETE" || (request?.requiresPassword && !password)}>{t("Send deletion request")}</BoutiqueButton>
+                  <BoutiqueButton type="button" variant="outline" disabled={sending} onClick={close}>{t("Cancel")}</BoutiqueButton>
+                </BoutiqueStack>
+              </form>
+            )}
+          </BoutiqueStack>
+        </section>
       </BoutiqueStack>
-
-      {showDeleteModal && (
-        <BoutiqueBox
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 10000,
-            background: "rgba(0,0,0,0.4)",
-            backdropFilter: "blur(4px)",
-            padding: "16px",
-          }}
-          align="center"
-          justify="center"
-          onClick={() => setShowDeleteModal(false)}
-        >
-          <BoutiqueCard
-            width="100%"
-            style={{ maxWidth: "440px", maxHeight: "calc(100vh - 32px)", overflowY: "auto" }}
-            padding={40}
-            onClick={(e) => e.stopPropagation()}
-            className="bq-slide-up"
-          >
-            <BoutiqueStack gap={24}>
-              <BoutiqueBox direction="row" align="center" gap={12}>
-                <WarningDiamond
-                  size={24}
-                  weight="fill"
-                  color={BQ_COLORS.danger}
-                />
-                <BoutiqueText variant="h2">{t("Delete Account")}</BoutiqueText>
-              </BoutiqueBox>
-
-              <BoutiqueText color={BQ_COLORS.danger} weight={600}>
-                {t("Warning: This action is permanent and cannot be undone.")}
-              </BoutiqueText>
-
-              <BoutiqueStack gap={20}>
-                {usesLocalPassword && (
-                  <BoutiqueInput
-                    maxLength={128}
-                    label={t("Current Password")}
-                    language={user?.preferences?.language}
-                    type="password"
-                    value={deleteData.password}
-                    onChange={(e) =>
-                      setDeleteData((prev) => ({
-                        ...prev,
-                        password: e.target.value,
-                      }))
-                    }
-                    required
-                  />
-                )}
-                <BoutiqueInput
-                  maxLength={6}
-                  label={t("Type DELETE to confirm")}
-                  placeholder="DELETE"
-                  value={deleteData.confirmText}
-                  onChange={(e) =>
-                    setDeleteData((prev) => ({
-                      ...prev,
-                      confirmText: e.target.value,
-                    }))
-                  }
-                  required
-                />
-              </BoutiqueStack>
-
-              <BoutiqueBox direction="row" gap={12} margin="12px 0 0">
-                <BoutiqueButton
-                  variant="outline"
-                  flex={1}
-                  onClick={() => setShowDeleteModal(false)}
-                >
-                  {t("Cancel")}
-                </BoutiqueButton>
-                <BoutiqueButton
-                  variant="cancel"
-                  flex={1}
-                  onClick={handleDeleteAccount}
-                  loading={loadingDelete}
-                >
-                  {t("Delete Account")}
-                </BoutiqueButton>
-              </BoutiqueBox>
-            </BoutiqueStack>
-          </BoutiqueCard>
-        </BoutiqueBox>
-      )}
     </BoutiqueCard>
   );
 }

@@ -51,7 +51,7 @@ function Settings() {
     updateNotifications,
     updateSettings,
     changePassword,
-    deleteAccount,
+    requestAccountDeletion,
     logout,
   } = useUser();
   const navigate = useNavigate();
@@ -132,12 +132,6 @@ function Settings() {
 
   const handleBulkUpdateSettings = (payload) =>
     callWithToast(() => updateSettings(payload), "Settings saved.");
-
-  const handleDeleteAccount = (payload) =>
-    callWithToast(async () => {
-      await deleteAccount(payload);
-      navigate("/login", { replace: true });
-    }, "Account deleted successfully.");
 
   const handleBack = () => {
     if (window.history.length > 2) {
@@ -292,7 +286,7 @@ function Settings() {
               <AccountSettings
                 user={formattedUser}
                 onChangePassword={changePassword}
-                onDeleteAccount={handleDeleteAccount}
+                onRequestAccountDeletion={requestAccountDeletion}
               />
             )}
           </BoutiqueStack>
