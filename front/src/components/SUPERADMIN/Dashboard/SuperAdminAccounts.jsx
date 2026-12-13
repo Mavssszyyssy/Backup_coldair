@@ -2,18 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../../config/api";
 import { formatBusinessDateTime } from "../../../utils/dateTime";
 import { confirmDialog } from "../../../utils/dialog";
+import SuperAdminAccountAudit, { ACCOUNT_AUDIT_VIEWS } from "./SuperAdminAccountAudit";
 
 const FILTER_ROLES = [
   ["customer", "Customer"], ["technician", "Technician"], ["admin", "Admin"],
   ["superadmin", "Superadmin"],
 ];
 const DISPLAY_ROLES = [...FILTER_ROLES, ["manager", "Manager"], ["owner", "Owner"]];
-const EVENTS = {
-  account_deletion_requested: "Deletion requested",
-  account_deletion_approved: "Deletion approved",
-  account_deletion_rejected: "Deletion rejected",
-};
-
 export default function SuperAdminAccounts({ t, view, onViewChange }) {
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -26,13 +21,22 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
   const [busy, setBusy] = useState(false);
   const headingRef = useRef(null);
   const actionInProgress = useRef(false);
-  const audit = view === "audit";
+  const audit = Object.hasOwn(ACCOUNT_AUDIT_VIEWS, view);
+  const history = view === "history";
+  const eventLog = audit && !history;
   const pending = view === "pending";
+  const auditParams = new URLSearchParams({ page });
+  if (view === "activity") auditParams.set("scope", "system");
+  if (history) {
+    auditParams.set("scope", "history");
+    auditParams.set("role", role);
+    auditParams.set("search", search);
+  }
   const url = audit
-    ? `/users/account-directory/audit?page=${page}`
+    ? `/users/account-directory/audit?${auditParams}`
     : `/users/account-directory?${new URLSearchParams({ page, role, search, pending })}`;
   const data = result?.url === url ? result.data : null;
-  const rows = (audit ? data?.logs : data?.accounts) || [];
+  const rows = (eventLog ? data?.logs : data?.accounts) || [];
   const pages = Math.max(1, Math.ceil((data?.total || 0) / (data?.pageSize || 25)));
   const roleLabel = (value) => t(DISPLAY_ROLES.find(([key]) => key === value)?.[1] || value || "Unknown");
 
@@ -116,18 +120,31 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
       <div className="commerce-panel-header">
         <div>
           <h2 id="super-accounts-heading" ref={headingRef} tabIndex={-1}>{t("Account Management")}</h2>
-          <p>{t("Find accounts across all branches, review deletion requests, and see past decisions.")}</p>
+          <p>{t("Find accounts, review deletion requests, and view audit history across all branches.")}</p>
         </div>
         <button type="button" onClick={() => setRefresh((value) => value + 1)} disabled={busy}>{t("Refresh")}</button>
       </div>
       <nav className="commerce-tabs" aria-label={t("Account management views")}>
-        {[["directory", "All accounts"], ["pending", "Deletion requests"], ["audit", "Account audit log"]].map(([key, label]) => (
-          <button key={key} type="button" className={view === key ? "active" : ""} aria-pressed={view === key} disabled={busy} onClick={() => selectView(key)}>
-            {t(label)}{key === "pending" && data?.pendingCount != null ? ` (${data.pendingCount})` : ""}
-          </button>
-        ))}
+        {[["directory", "All accounts"], ["pending", "Deletion requests"], ["activity", "Account audit log"]].map(([key, label]) => {
+          const selected = view === key || (key === "activity" && audit);
+          return (
+            <button key={key} type="button" className={selected ? "active" : ""} aria-pressed={selected} disabled={busy} onClick={() => { if (!selected) selectView(key); }}>
+              {t(label)}{key === "pending" && data?.pendingCount != null ? ` (${data.pendingCount})` : ""}
+            </button>
+          );
+        })}
       </nav>
-      {!audit && (
+      {audit && (
+        <nav className="commerce-tabs super-accounts-audit-nav" aria-label={t("Account audit views")}>
+          {Object.entries(ACCOUNT_AUDIT_VIEWS).map(([key, label]) => (
+            <button key={key} type="button" className={view === key ? "active" : ""} aria-pressed={view === key} onClick={() => { if (view !== key) selectView(key); }}>
+              {t(label)}
+            </button>
+          ))}
+        </nav>
+      )}
+      {history && <p className="super-accounts-history-note">{t("Account records show the creation date and the latest recorded sign-in for each account.")}</p>}
+      {!eventLog && (
         <form className="commerce-date-filter super-accounts-filters" onSubmit={(event) => {
           event.preventDefault();
           setPage(1);
@@ -144,23 +161,11 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
       )}
       {notice && <p role="status">{t(notice)}</p>}
       {error && <p className="commerce-error" role="alert">{t(error)}</p>}
-      {!data && !error && <p role="status">{t("Loading accounts…")}</p>}
+      {!data && !error && <p role="status">{t(eventLog ? "Loading audit activity…" : "Loading accounts…")}</p>}
       {data && (rows.length ? (
-        <div className="commerce-table-wrap" tabIndex={0} aria-label={t(audit ? "Account audit log" : pending ? "Deletion requests" : "All accounts")}>
-          <table className={`commerce-table ${audit ? "super-accounts-audit-table" : "super-accounts-directory-table"}`}>
-            {audit ? (
-              <>
-                <thead><tr>{["Date", "Action", "Account", "Role", "Performed by"].map((item) => <th key={item} scope="col">{t(item)}</th>)}</tr></thead>
-                <tbody>{rows.map((entry) => <tr key={entry.id}>
-                  <td>{formatBusinessDateTime(entry.timestamp)}</td>
-                  <td>{t(EVENTS[entry.action] || entry.action)}</td>
-                  <td>{entry.username || <><span>{t("Account ID")}</span> <code>{entry.accountId}</code></>}</td>
-                  <td>{roleLabel(entry.role)}</td>
-                  <td>{entry.actor || entry.actorId || t("Unavailable")}</td>
-                </tr>)}</tbody>
-              </>
-            ) : (
-              <>
+        <div className="commerce-table-wrap" tabIndex={0} aria-label={t(audit ? ACCOUNT_AUDIT_VIEWS[view] : pending ? "Deletion requests" : "All accounts")}>
+          {audit ? <SuperAdminAccountAudit view={view} rows={rows} t={t} roleLabel={roleLabel} /> : (
+              <table className="commerce-table super-accounts-directory-table">
                 <thead><tr>{["Username", "Email", "Date created", "Role", "Status", "Deletion"].map((item) => <th key={item} scope="col">{t(item)}</th>)}</tr></thead>
                 <tbody>{rows.map((account) => <tr key={account.id}>
                   <td>{account.username || "—"}</td>
@@ -181,13 +186,16 @@ export default function SuperAdminAccounts({ t, view, onViewChange }) {
                       : <button type="button" disabled={busy} onClick={() => review(account, "request")}>{t("Request deletion")}</button>}
                   </td>
                 </tr>)}</tbody>
-              </>
-            )}
-          </table>
+              </table>
+          )}
         </div>
-      ) : <p className="commerce-empty">{t(audit ? "No account deletion activity yet." : pending ? "No pending deletion requests match these filters." : "No accounts match these filters.")}</p>)}
+      ) : <p className="commerce-empty">{t({
+        activity: "No system activity has been recorded.",
+        audit: "No account deletion activity yet.",
+        pending: "No pending deletion requests match these filters.",
+      }[view] || "No accounts match these filters.")}</p>)}
       {data && <div className="super-accounts-pagination">
-        <span>{data.total.toLocaleString()} {t(audit ? "events" : "accounts")} · {t("Page")} {page} {t("of")} {pages}</span>
+        <span>{data.total.toLocaleString()} {t(eventLog ? "events" : "accounts")} · {t("Page")} {page} {t("of")} {pages}</span>
         <div>
           <button type="button" disabled={page <= 1 || busy} onClick={() => changePage(page - 1)}>{t("Previous")}</button>
           <button type="button" disabled={page >= pages || busy} onClick={() => changePage(page + 1)}>{t("Next")}</button>

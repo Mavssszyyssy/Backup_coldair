@@ -16,6 +16,8 @@
 .super-accounts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .super-accounts .commerce-panel-header { margin-bottom: 0; }
 .super-accounts .commerce-panel-header h2 { scroll-margin-top: 16px; }
+.super-accounts-audit-nav { padding-block-start: 12px; border-top: 1px solid var(--bq-color-border, #dbe4ef); }
+.super-accounts-history-note { margin: 0; font-size: var(--app-type-label); }
 .super-accounts .commerce-table { min-width: 720px; table-layout: fixed; }
 .super-accounts-directory-table th:nth-child(1) { width: 16%; }
 .super-accounts-directory-table th:nth-child(2) { width: 25%; }
@@ -28,6 +30,16 @@
 .super-accounts-audit-table th:nth-child(3) { width: 24%; }
 .super-accounts-audit-table th:nth-child(4) { width: 11%; }
 .super-accounts-audit-table th:nth-child(5) { width: 22%; }
+.super-accounts-activity-table th:nth-child(1) { width: 18%; }
+.super-accounts-activity-table th:nth-child(2) { width: 19%; }
+.super-accounts-activity-table th:nth-child(3) { width: 12%; }
+.super-accounts-activity-table th:nth-child(4) { width: 34%; }
+.super-accounts-activity-table th:nth-child(5) { width: 17%; }
+.super-accounts-history-table th:nth-child(1) { width: 17%; }
+.super-accounts-history-table th:nth-child(2) { width: 26%; }
+.super-accounts-history-table th:nth-child(3) { width: 13%; }
+.super-accounts-history-table th:nth-child(4) { width: 22%; }
+.super-accounts-history-table th:nth-child(5) { width: 22%; }
 .super-accounts .commerce-table th { overflow-wrap: anywhere; }
 .super-accounts .commerce-table td { overflow-wrap: anywhere; vertical-align: top; }
 .super-accounts .commerce-table td small { display: block; margin-top: 4px; font-size: inherit; }

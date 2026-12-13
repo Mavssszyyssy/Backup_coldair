@@ -14,7 +14,7 @@ function SuperAdminDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const showAccounts = searchParams.get("tab") === "accounts";
   const requestedView = searchParams.get("view");
-  const accountView = ["pending", "audit"].includes(requestedView) ? requestedView : "directory";
+  const accountView = ["pending", "audit", "activity", "history"].includes(requestedView) ? requestedView : "directory";
   const { user, updateProfile, currentLanguage } = useUser();
   const t = (value) => translateText(value, currentLanguage);
   const [isEditing, setIsEditing] = useState(false);

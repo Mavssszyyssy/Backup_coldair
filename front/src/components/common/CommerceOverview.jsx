@@ -38,10 +38,10 @@ function Panel({ title, description, className = "", children }) {
   );
 }
 
-function Kpi({ icon: Icon, label, value, context, tone }) {
+function Kpi({ icon: Icon, label, value, context, primary = false }) {
   return (
-    <div className={`commerce-kpi overview-kpi overview-kpi--${tone}`}>
-      <div><span>{label}</span><span className="overview-kpi-icon"><Icon size={19} aria-hidden="true" /></span></div>
+    <div className={`commerce-kpi overview-kpi${primary ? " overview-kpi--primary" : ""}`}>
+      <div><span>{label}</span><Icon className="overview-kpi-icon" size={18} aria-hidden="true" /></div>
       <strong>{value}</strong>
       <small>{context}</small>
     </div>
@@ -149,54 +149,56 @@ export default function CommerceOverview({ executive = false, active = true, ass
 
   return (
     <div className="commerce-overview">
-      <header className="overview-hero">
-        <div>
-          <h2>{t("Sales and operations overview")}</h2>
-          <div className="overview-scope">
-            <span><MapPin size={16} aria-hidden="true" />{branchLabel}</span>
-            <span><CalendarBlank size={16} aria-hidden="true" />{scopeLabel}</span>
+      <div className="overview-toolbar">
+        <header className="overview-heading">
+          <div>
+            <h2>{t("Sales and operations overview")}</h2>
+            <div className="overview-scope">
+              <span><MapPin size={16} aria-hidden="true" />{branchLabel}</span>
+              <span><CalendarBlank size={16} aria-hidden="true" />{scopeLabel}</span>
+            </div>
           </div>
-        </div>
-        <div className="overview-status">
-          <span aria-live="polite">
-            {error ? t("Unable to refresh data") : current?.updatedAt ? `${t("Updated")} ${current.updatedAt.toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })}` : t("Loading latest data...")}
-          </span>
-          <button type="button" disabled={loading} onClick={() => { forceRefresh.current = true; setRefresh((value) => value + 1); }}>
-            <ArrowsClockwise size={16} aria-hidden="true" />{t("Refresh")}
-          </button>
-        </div>
-      </header>
+          <div className="overview-status">
+            <span aria-live="polite">
+              {error ? t("Unable to refresh data") : current?.updatedAt ? `${t("Updated")} ${current.updatedAt.toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })}` : t("Loading latest data...")}
+            </span>
+            <button type="button" disabled={loading} onClick={() => { forceRefresh.current = true; setRefresh((value) => value + 1); }}>
+              <ArrowsClockwise size={16} aria-hidden="true" />{t("Refresh")}
+            </button>
+          </div>
+        </header>
 
-      <form className="overview-filters" aria-label={t("Dashboard filters")} onSubmit={applyDates}>
-        {executive && <label className="overview-branch">{t("Branch")}<SearchableSelect value={branch} onChange={(event) => setBranch(event.target.value)}>
-          <option value="all">{t("All Branches")}</option>
-          {branches.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
-        </SearchableSelect></label>}
-        <div className="overview-control-group">
-          <span>{t("Reporting dates")}</span>
-          <div className="overview-segmented" role="group" aria-label={t("Reporting dates")}>
-            {PRESETS.map(([key, label]) => <button type="button" key={key} aria-pressed={preset === key} onClick={() => setDatePreset(key)}>{t(label)}</button>)}
+        <form className="overview-filters" aria-label={t("Dashboard filters")} onSubmit={applyDates}>
+          {executive && <label className="overview-branch">{t("Branch")}<SearchableSelect value={branch} onChange={(event) => setBranch(event.target.value)}>
+            <option value="all">{t("All Branches")}</option>
+            {branches.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+          </SearchableSelect></label>}
+          <div className="overview-control-group">
+            <span>{t("Reporting dates")}</span>
+            <div className="overview-segmented" role="group" aria-label={t("Reporting dates")}>
+              {PRESETS.map(([key, label]) => <button type="button" key={key} aria-pressed={preset === key} onClick={() => setDatePreset(key)}>{t(label)}</button>)}
+            </div>
           </div>
-        </div>
-        {preset === "custom" && <div className="overview-custom">
-          <label>{t("From Date")}<input type="date" max={today} value={dateDraft.from} onChange={(event) => setDateDraft((draft) => ({ ...draft, from: event.target.value }))} /></label>
-          <label>{t("To Date")}<input type="date" max={today} value={dateDraft.to} onChange={(event) => setDateDraft((draft) => ({ ...draft, to: event.target.value }))} /></label>
-          <button type="submit">{t("Apply range")}</button>
-          <button type="button" onClick={() => setDatePreset("all")}>{t("Clear range")}</button>
-          {dateError && <p role="alert">{t(dateError)}</p>}
-        </div>}
-      </form>
+          {preset === "custom" && <div className="overview-custom">
+            <label>{t("From Date")}<input type="date" max={today} value={dateDraft.from} onChange={(event) => setDateDraft((draft) => ({ ...draft, from: event.target.value }))} /></label>
+            <label>{t("To Date")}<input type="date" max={today} value={dateDraft.to} onChange={(event) => setDateDraft((draft) => ({ ...draft, to: event.target.value }))} /></label>
+            <button type="submit">{t("Apply range")}</button>
+            <button type="button" onClick={() => setDatePreset("all")}>{t("Clear range")}</button>
+            {dateError && <p role="alert">{t(dateError)}</p>}
+          </div>}
+        </form>
+      </div>
 
       {error && <div className="commerce-error" role="alert">{t(error)}</div>}
       {missingTotals && <div className="commerce-error" role="alert">{t("The dashboard API response is missing reconciliation fields. Check that the web app is connected to the current backend before using these figures.")}</div>}
       {mismatch && <div className="commerce-error" role="alert">{t("Analytics totals do not match the breakdown for this branch and date range. Refresh or contact support before using these figures for a decision.")}</div>}
-      {!executive && tools && <Panel title={t("Operations")}>{tools}</Panel>}
+      {!executive && tools && <Panel title={t("Operations")} className="overview-panel--actions">{tools}</Panel>}
       {stats ? <>
         <div className="commerce-kpi-grid overview-kpis">
-          <Kpi icon={Wallet} tone="primary" label={t("Paid revenue")} value={formatCurrency(stats.totalSales)} context={t("Paid orders, excluding cancellations")} />
-          <Kpi icon={ShoppingCart} tone="blue" label={t("All orders")} value={count(allOrders)} context={`${count(stats.cancelledOrders)} ${t("cancelled orders")}`} />
-          <Kpi icon={Receipt} tone="green" label={t("Paid orders")} value={count(stats.paidOrders)} context={t("Successfully paid, excluding cancellations")} />
-          <Kpi icon={ChartLineUp} tone="violet" label={t("Average order value")} value={formatCurrency(stats.averageOrderValue)} context={t("Paid revenue ÷ paid orders")} />
+          <Kpi icon={Wallet} primary label={t("Paid revenue")} value={formatCurrency(stats.totalSales)} context={t("Paid orders, excluding cancellations")} />
+          <Kpi icon={ShoppingCart} label={t("All orders")} value={count(allOrders)} context={`${count(stats.cancelledOrders)} ${t("cancelled orders")}`} />
+          <Kpi icon={Receipt} label={t("Paid orders")} value={count(stats.paidOrders)} context={t("Successfully paid, excluding cancellations")} />
+          <Kpi icon={ChartLineUp} label={t("Average order value")} value={formatCurrency(stats.averageOrderValue)} context={t("Paid revenue ÷ paid orders")} />
         </div>
 
         <div className="overview-grid overview-grid--lead">
@@ -248,7 +250,7 @@ export default function CommerceOverview({ executive = false, active = true, ass
         </div>
       </> : !error && <LoadingSkeleton label={t("Loading analytics for the selected scope…")} variant="cards" />}
 
-      {executive && tools && <Panel title={t("Executive controls")}>{tools}</Panel>}
+      {executive && tools && <Panel title={t("Executive controls")} className="overview-panel--actions">{tools}</Panel>}
     </div>
   );
 }

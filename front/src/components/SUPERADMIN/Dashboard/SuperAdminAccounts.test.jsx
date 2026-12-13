@@ -57,8 +57,50 @@ test("a Superadmin can decline or confirm permanent deletion from the dashboard 
   });
   expect(await screen.findByText("No pending deletion requests match these filters.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Account audit log" }));
+  fireEvent.click(screen.getByRole("button", { name: "Deletion activity" }));
   expect(await screen.findByText("Deletion approved")).toBeInTheDocument();
   expect(screen.getByText("executive")).toBeInTheDocument();
+});
+
+test("the audit log opens system activity and can show searchable account history", async () => {
+  apiRequest.mockImplementation(async (path) => {
+    const query = new URL(path, "https://fixture.invalid").searchParams;
+    const scope = query.get("scope");
+    if (scope === "system") return {
+      total: 1, pageSize: 25, logs: [{
+        id: "restock", action: "restock_order_received", timestamp: "2026-12-06T05:00:00Z",
+        branch: "Bulacan", actor: "staff.audit", description: "Received 5 units", entityType: "restock_order", entityId: "restock-id",
+      }],
+    };
+    if (scope === "history") return {
+      total: 2, pageSize: 25, accounts: [
+        { ...account, lastLogin: "2026-12-10T01:00:00Z" },
+        { ...account, id: "unrecorded", username: "no.signin", lastLogin: null },
+      ],
+    };
+    return { accounts: [], total: 0, pendingCount: 0, pageSize: 25 };
+  });
+  render(<MemoryRouter initialEntries={["/superadmin/dashboard?tab=accounts"]}><SuperAdminDashboard /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "Account audit log" }));
+  expect(screen.getByRole("button", { name: "System activity" })).toHaveAttribute("aria-pressed", "true");
+  const activity = (await screen.findByText("Restock order received")).closest("tr");
+  expect(within(activity).getByText("Bulacan")).toBeInTheDocument();
+  expect(within(activity).getByText("Received 5 units")).toBeInTheDocument();
+  expect(within(activity).getByText("staff.audit")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Account history" }));
+  expect(screen.getByRole("button", { name: "Account audit log" })).toHaveAttribute("aria-pressed", "true");
+  const history = (await screen.findByText("Mina.Reyes")).closest("tr");
+  expect(screen.getByRole("columnheader", { name: "Most recent sign-in" })).toBeInTheDocument();
+  expect(within(history).getByText(/25 Jan 2026/)).toBeInTheDocument();
+  expect(within(history).getByText(/10 Dec 2026/)).toBeInTheDocument();
+  expect(screen.getByText("No sign-in recorded")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("searchbox", { name: "Username or email" }), { target: { value: "Mina.Reyes" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await waitFor(() => expect(apiRequest).toHaveBeenCalledWith(
+    "/users/account-directory/audit?page=1&scope=history&role=&search=Mina.Reyes", { fresh: true },
+  ));
+  await screen.findByText("Mina.Reyes");
 });
 
 test("the directory settles when concurrent account changes leave a page empty", async () => {
