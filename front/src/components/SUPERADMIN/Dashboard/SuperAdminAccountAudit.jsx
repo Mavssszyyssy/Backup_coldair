@@ -27,6 +27,9 @@ const EVENTS = {
   low_stock_alert: "Low stock alert",
   user_registered: "Account created",
   user_login: "Sign-in recorded",
+  user_logout: "Sign-out recorded",
+  user_password_reset: "Password reset recorded",
+  user_activity: "User activity",
   account_deletion_requested: "Deletion requested",
   account_deletion_approved: "Deletion approved",
   account_deletion_rejected: "Deletion rejected",
@@ -41,6 +44,14 @@ const ENTITIES = {
   product: "Product",
   inventory_change_request: "Inventory change request",
   restock_order: "Restock order",
+  task: "Work order",
+  service_request: "Service request",
+  parts_request: "Parts request",
+  reorder_request: "Reorder request",
+  unit: "AC unit",
+  notification: "Notification",
+  contact_message: "Support inquiry",
+  activity: "User activity",
 };
 
 export default function SuperAdminAccountAudit({ view, rows, t, roleLabel }) {

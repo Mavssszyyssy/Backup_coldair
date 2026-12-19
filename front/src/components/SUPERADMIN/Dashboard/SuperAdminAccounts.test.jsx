@@ -22,6 +22,18 @@ beforeEach(() => {
   useUser.mockReturnValue({ user: { role: "superadmin" } });
 });
 
+test("executive controls appear above the analytics charts and key figures", async () => {
+  apiRequest.mockImplementation(async (path) => path === "/branches" ? { branches: [] } : {
+    stats: { totalOrders: 0, cancelledOrders: 0, customerAcquisitionTotal: 0 },
+    analytics: { orderStages: [], customerAcquisition: [] },
+  });
+  render(<MemoryRouter><SuperAdminDashboard /></MemoryRouter>);
+  const controls = screen.getByRole("heading", { name: "Executive controls" });
+  const chart = await screen.findByRole("heading", { name: "Sales trend" });
+  expect(controls.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(controls.compareDocumentPosition(screen.getByText("Average order value")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 test("a Superadmin can decline or confirm permanent deletion from the dashboard review queue", async () => {
   let approved = false;
   apiRequest.mockImplementation(async (path, options) => {

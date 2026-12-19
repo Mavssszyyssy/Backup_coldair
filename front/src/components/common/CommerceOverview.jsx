@@ -192,7 +192,7 @@ export default function CommerceOverview({ executive = false, active = true, ass
       {error && <div className="commerce-error" role="alert">{t(error)}</div>}
       {missingTotals && <div className="commerce-error" role="alert">{t("The dashboard API response is missing reconciliation fields. Check that the web app is connected to the current backend before using these figures.")}</div>}
       {mismatch && <div className="commerce-error" role="alert">{t("Analytics totals do not match the breakdown for this branch and date range. Refresh or contact support before using these figures for a decision.")}</div>}
-      {!executive && tools && <Panel title={t("Operations")} className="overview-panel--actions">{tools}</Panel>}
+      {tools && <Panel title={t(executive ? "Executive controls" : "Operations")} className="overview-panel--actions">{tools}</Panel>}
       {stats ? <>
         <div className="commerce-kpi-grid overview-kpis">
           <Kpi icon={Wallet} primary label={t("Paid revenue")} value={formatCurrency(stats.totalSales)} context={t("Paid orders, excluding cancellations")} />
@@ -250,7 +250,6 @@ export default function CommerceOverview({ executive = false, active = true, ass
         </div>
       </> : !error && <LoadingSkeleton label={t("Loading analytics for the selected scope…")} variant="cards" />}
 
-      {executive && tools && <Panel title={t("Executive controls")} className="overview-panel--actions">{tools}</Panel>}
     </div>
   );
 }
